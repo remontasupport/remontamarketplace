@@ -3,12 +3,25 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { CheckCircle, ArrowRight } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Suspense } from "react"
 import Image from "next/image"
 import Link from "next/link"
+import { APPLY_PARAM, withApply } from "@/lib/applyLink"
 
 export default function RegistrationSuccess() {
+  // useSearchParams needs a Suspense boundary for the page to build.
+  return (
+    <Suspense>
+      <RegistrationSuccessContent />
+    </Suspense>
+  )
+}
+
+function RegistrationSuccessContent() {
   const router = useRouter()
+  // A shared job link (?apply=) that led here from the sign-up: signing in opens that job.
+  const applyId = useSearchParams().get(APPLY_PARAM)
 
   return (
     <div className="bg-gray-50 min-h-screen py-8">
@@ -51,7 +64,7 @@ export default function RegistrationSuccess() {
             {/* Login Button */}
             <div className="text-center">
               <Button
-                onClick={() => router.push('/login')}
+                onClick={() => router.push(withApply('/login', applyId))}
                 className="w-full bg-[#0C1628] hover:bg-[#1a2740] text-white font-poppins font-medium text-lg py-6"
               >
                 Login here

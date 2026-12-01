@@ -17,7 +17,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Eye, EyeOff, AlertCircle } from "lucide-react";
-import { getRedirectPathForRole } from "@/types/auth";
+import { getRedirectPathForRole, UserRole } from "@/types/auth";
+import { withApply } from "@/lib/applyLink";
 import Link from 'next/link';
 
 /**
@@ -94,19 +95,22 @@ function LoginForm() {
     return () => clearTimeout(timer);
   }, [lockoutSeconds]);
 
+  // Where a signed-in user goes: the deep-link callbackUrl (e.g. from an email link) if it's safe, otherwise the
+  // role's dashboard, with a shared job link's ?apply= kept for a worker so the job opens there.
+  const redirectPathFor = (role: UserRole) => {
+    const safeCallback = getSafeRedirectPath(rawCallbackUrl);
+    if (safeCallback) return safeCallback;
+    const home = getRedirectPathForRole(role);
+    return role === UserRole.WORKER ? withApply(home, applyJobId) : home;
+  };
+
   // Auto-redirect if user is already authenticated
   useEffect(() => {
     if (status === "authenticated" && session?.user?.role) {
-      // Honour the deep-link callbackUrl (e.g. from an email link) if it's safe.
-      // Fall back to the default role-based dashboard otherwise.
-      const safeCallback = getSafeRedirectPath(rawCallbackUrl);
-      let redirectPath = safeCallback ?? getRedirectPathForRole(session.user.role);
-      if (!safeCallback && applyJobId && session.user.role === "WORKER") {
-        redirectPath += `?apply=${applyJobId}`;
-      }
-      window.location.href = redirectPath;
+      window.location.href = redirectPathFor(session.user.role);
     }
-  }, [status, session, router, applyJobId, rawCallbackUrl]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- redirectPathFor reads only applyJobId and rawCallbackUrl
+  }, [status, session, applyJobId, rawCallbackUrl]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,15 +144,7 @@ function LoginForm() {
       const session = await response.json();
 
       if (session?.user?.role) {
-        // Honour the deep-link callbackUrl (e.g. from an email link) if it's safe.
-        // Fall back to the default role-based dashboard otherwise.
-        const safeCallback = getSafeRedirectPath(rawCallbackUrl);
-        let redirectPath = safeCallback ?? getRedirectPathForRole(session.user.role);
-        if (!safeCallback && applyJobId && session.user.role === "WORKER") {
-          redirectPath += `?apply=${applyJobId}`;
-        }
-
-        router.push(redirectPath);
+        router.push(redirectPathFor(session.user.role));
         router.refresh();
       } else {
         setError("Unable to determine user role");
@@ -326,7 +322,7 @@ function LoginForm() {
                   type="button"
                   variant="outline"
                   className="flex-1 font-poppins"
-                  onClick={() => router.push("/registration/worker")}
+                  onClick={() => router.push(withApply("/registration/worker", applyJobId))}
                   disabled={isLoading}
                 >
                   Worker
