@@ -7,6 +7,7 @@ import JobCard from "@/components/dashboard/JobCard";
 import ApplyModal from "@/components/dashboard/ApplyModal";
 import { SetupProgress } from "@/types/setupProgress";
 import { useProfilePreview } from "@/hooks/useProfilePreview";
+import { APPLY_PARAM, isApplyJob } from "@/lib/applyLink";
 
 interface Job {
   id: string
@@ -28,6 +29,12 @@ interface NewsSliderProps {
 }
 
 const CARDS_PER_PAGE = 6; // 3 columns × 2 rows
+
+/** The job's heading: its recruitment title, else "<service> - <city, state>". */
+const jobTitle = (job: Job) =>
+  job.recruitmentTitle ||
+  [job.service, [job.city, job.state].filter(Boolean).join(', ')].filter(Boolean).join(' - ') ||
+  'Support Work';
 
 /**
  * Build the service filter options from the jobs actually present.
@@ -101,17 +108,33 @@ export default function NewsSlider({ jobs, isLoading = false, appliedJobIds = []
 
   // Restore modal from URL on mount / when jobs load (e.g. after returning from profile-building)
   // Also depends on searchParams so it fires if params populate after the initial jobs render
+  // A shared link may name the job by its id or its Zoho id (lib/applyLink).
+  const applyId = searchParams.get(APPLY_PARAM);
   useEffect(() => {
-    const applyId = searchParams.get('apply');
     if (!applyId || jobs.length === 0) return;
-    const job = jobs.find((j) => j.id === applyId);
+    const job = jobs.find((j) => isApplyJob(j, applyId));
     if (!job) return;
-    const title =
-      job.recruitmentTitle ||
-      [job.service, [job.city, job.state].filter(Boolean).join(', ')].filter(Boolean).join(' - ') ||
-      'Support Work';
-    setApplyJob((prev) => prev ?? { title, jobId: job.id, jobZohoId: job.zohoId, initialStep: 'profile' });
-  }, [jobs, searchParams]);
+    setApplyJob((prev) => prev ?? { title: jobTitle(job), jobId: job.id, jobZohoId: job.zohoId, jobService: job.service, initialStep: 'profile' });
+  }, [jobs, applyId]);
+  // The link names no listed job (a typo, or the job closed): say so instead of opening nothing.
+  const applyJobMissing = !!applyId && !jobs.some((j) => isApplyJob(j, applyId));
+
+  // The open job lives in the address (?apply=) too, so a reload or a trip to the profile comes back to it.
+  const setApplyParam = (id: string | null) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (id) params.set(APPLY_PARAM, id);
+    else params.delete(APPLY_PARAM);
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname);
+  };
+  const openJob = (job: Job) => {
+    setApplyParam(job.id);
+    setApplyJob({ title: jobTitle(job), jobId: job.id, jobZohoId: job.zohoId, jobService: job.service });
+  };
+  const closeJob = () => {
+    setApplyParam(null);
+    setApplyJob(null);
+  };
 
   useEffect(() => {
     const handleResize = () => {
@@ -290,6 +313,20 @@ export default function NewsSlider({ jobs, isLoading = false, appliedJobIds = []
         )}
       </div>
 
+      {applyJobMissing && (
+        <div className="flex items-start justify-between gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-4">
+          <p className="text-sm text-amber-800">
+            The job in your link is no longer available. Have a look at the other jobs below.
+          </p>
+          <button
+            onClick={() => setApplyParam(null)}
+            className="text-xs underline font-semibold text-amber-800 cursor-pointer flex-shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Empty state for filter */}
       {filteredJobs.length === 0 ? (
         <div className="text-center py-8">
@@ -314,26 +351,11 @@ export default function NewsSlider({ jobs, isLoading = false, appliedJobIds = []
           // hide scrollbar on webkit
           className="hide-scrollbar"
         >
-          {filteredJobs.map((job) => {
-            const title =
-              job.recruitmentTitle ||
-              [job.service, [job.city, job.state].filter(Boolean).join(', ')].filter(Boolean).join(' - ') ||
-              'Support Work';
-            return (
-              <div key={job.id} style={{ flexShrink: 0, width: '100%', scrollSnapAlign: 'start' }}>
-                <JobCard
-                  job={job}
-                  applied={localAppliedIds.has(job.id)}
-                  onApply={() => {
-                    const params = new URLSearchParams(searchParams.toString());
-                    params.set('apply', job.id);
-                    router.replace(`${pathname}?${params.toString()}`);
-                    setApplyJob({ title, jobId: job.id, jobService: job.service });
-                  }}
-                />
-              </div>
-            );
-          })}
+          {filteredJobs.map((job) => (
+            <div key={job.id} style={{ flexShrink: 0, width: '100%', scrollSnapAlign: 'start' }}>
+              <JobCard job={job} applied={localAppliedIds.has(job.id)} onApply={() => openJob(job)} />
+            </div>
+          ))}
         </div>
       ) : (
         /* ── Desktop: paginated grid ── */
@@ -341,25 +363,9 @@ export default function NewsSlider({ jobs, isLoading = false, appliedJobIds = []
           className={['course-cards-grid', animClass].join(' ')}
           onAnimationEnd={() => setAnimClass('')}
         >
-          {visibleJobs.map((job) => {
-            const title =
-              job.recruitmentTitle ||
-              [job.service, [job.city, job.state].filter(Boolean).join(', ')].filter(Boolean).join(' - ') ||
-              'Support Work';
-            return (
-              <JobCard
-                key={job.id}
-                job={job}
-                applied={localAppliedIds.has(job.id)}
-                onApply={() => {
-                  const params = new URLSearchParams(searchParams.toString());
-                  params.set('apply', job.id);
-                  router.replace(`${pathname}?${params.toString()}`);
-                  setApplyJob({ title, jobId: job.id, jobZohoId: job.zohoId, jobService: job.service });
-                }}
-              />
-            );
-          })}
+          {visibleJobs.map((job) => (
+            <JobCard key={job.id} job={job} applied={localAppliedIds.has(job.id)} onApply={() => openJob(job)} />
+          ))}
         </div>
       )}
     </div>
@@ -372,22 +378,12 @@ export default function NewsSlider({ jobs, isLoading = false, appliedJobIds = []
         jobZohoId={applyJob.jobZohoId}
         jobService={applyJob.jobService}
         initialStep={applyJob.initialStep}
-        onClose={() => {
-          const params = new URLSearchParams(searchParams.toString());
-          params.delete('apply');
-          const newUrl = params.toString() ? `${pathname}?${params.toString()}` : pathname;
-          router.replace(newUrl);
-          setApplyJob(null);
-        }}
+        onClose={closeJob}
         onApplied={() => {
           // Apply is complete — safe to clear the persisted context now.
           sessionStorage.removeItem('remonta_apply_context');
           setLocalAppliedIds((prev) => new Set([...prev, applyJob.jobId]));
-          const params = new URLSearchParams(searchParams.toString());
-          params.delete('apply');
-          const newUrl = params.toString() ? `${pathname}?${params.toString()}` : pathname;
-          router.replace(newUrl);
-          setApplyJob(null);
+          closeJob();
         }}
       />
     )}

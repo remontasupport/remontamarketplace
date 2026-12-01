@@ -40,6 +40,11 @@ the `agreement` field kind); the agreement form and its PDF are the dashboard's 
 `buildContractPdf`), so the file is the one the dashboard's signing makes. The signature, the ABN and the upload id are
 never kept in the on-device draft. Reference: [02 §4.6c](02-api-reference.md).
 
+**A shared job link (2026-12-01):** `?apply=<job>` (the jobs row's id or its Zoho id) is carried from the login page's
+**Worker** button through the sign-up to `/registration/worker/success?apply=…`, whose **Login here** goes to
+`/login?apply=…`; signing in then opens that job's Apply modal on the dashboard. It never enters the request body
+(`WorkerRegistrationWizard.tsx` adds it to `successRedirect` only; `apps/app/src/lib/applyLink.ts`).
+
 After step 5 the account exists and can sign in at once; its dashboard shows the agreement signed, with the file. Emails and other follow-ups run in the
 background from the outbox ([05](05-events-and-emails.md)).
 
