@@ -6459,3 +6459,9 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **User Input**: "I will going to push to the production now, what will I merge?"
 **User Input**: "perfect. I will now close the ai dlc"
 **AI**: #169 merged (`dfa4b49`), Vercel success, production deep-link and 401 checks passed. Cycle archived to `archive/signup-abn-agreement/`; U3 and four gaps became follow-ups 49-53.
+
+## 2026-12-08: cycle worker-terms opened
+**User Input**: "hey claude. I want to add a Terms and Conditions to the workers dashboard, is that a standard approach to every platform? having the terms and conditions to their profile?"
+**AI Response**: Standard practice is acceptance at sign-up (binding), a record of who accepted which version and when, a reference link in the dashboard, and re-acceptance when the terms change; a page on the profile alone binds nobody. Noted the Contractor Agreement is already signed at sign-up; asked whether these are platform terms of use or the agreement.
+**User Input**: "platform terms of use, plan it as a unit"
+**AI Response**: Cycle `worker-terms` opened on `aidlc/worker-terms` (from `aidlc/signup-abn-agreement` `8ede578`). Targeted inventory (no terms anywhere; the consent and tour patterns; follow-up 49). Draft `inception/requirements/requirements.md` (R1-R7, O1-O4) and `inception/plans/execution-plan.md` (U1 `terms-api`, U2 `terms-app`, U3 `terms-required` with follow-up 49). Waiting on O1-O4.

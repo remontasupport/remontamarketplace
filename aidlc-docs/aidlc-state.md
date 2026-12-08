@@ -3,8 +3,8 @@
 ## Project Information
 - **Project**: Remonta marketplace monorepo (`apps/app`, `apps/web`, `apps/api`, `packages/*`, `infra/`)
 - **Project Type**: Brownfield
-- **Current Cycle**: none (signup-abn-agreement closed 2026-11-20; archive `aidlc-docs/archive/signup-abn-agreement/`).
-- **Current Stage**: between cycles. Next: pick from the follow-ups (49, U3 `agreement-required`, is the smallest open piece).
+- **Current Cycle**: `worker-terms` (opened 2026-12-08, record branch `aidlc/worker-terms`): platform Terms of Use for workers.
+- **Current Stage**: INCEPTION, requirements draft (`inception/requirements/requirements.md`), O1-O4 open; plan draft `inception/plans/execution-plan.md`.
 
 ## Previous cycles (archived, read-only)
 
