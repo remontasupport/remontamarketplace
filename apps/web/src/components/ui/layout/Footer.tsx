@@ -23,7 +23,12 @@ export default function Footer() {
     { name: 'Our Story', href: '#' },
     { name: 'Careers', href: '/provide-support' },
     { name: 'News', href: '/newsroom' },
-    { name: 'Policy', href: '/policy' }
+  ]
+
+  const bottomLinks = [
+    { name: 'Terms & Conditions', href: '/terms' },
+    { name: 'Policy', href: '/policy' },
+    { name: 'Code of Conduct', href: '/code-of-conduct' },
   ]
 
 
@@ -163,6 +168,13 @@ export default function Footer() {
             <p className="footer-copyright-text">
               © {new Date().getFullYear()} Remonta. All rights reserved.
             </p>
+            <nav aria-label="Legal" className="footer-bottom-links">
+              {bottomLinks.map((item) => (
+                <a key={item.name} href={item.href} className="footer-bottom-link">
+                  {item.name}
+                </a>
+              ))}
+            </nav>
           </div>
         </div>
       </div>
