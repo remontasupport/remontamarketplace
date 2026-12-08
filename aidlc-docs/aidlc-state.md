@@ -4,7 +4,7 @@
 - **Project**: Remonta marketplace monorepo (`apps/app`, `apps/web`, `apps/api`, `packages/*`, `infra/`)
 - **Project Type**: Brownfield
 - **Current Cycle**: `worker-terms` (opened 2026-12-08, record branch `aidlc/worker-terms`): platform Terms of Use for workers.
-- **Current Stage**: INCEPTION, requirements draft (`inception/requirements/requirements.md`), O1-O4 open; plan draft `inception/plans/execution-plan.md`.
+- **Current Stage**: INCEPTION, requirements draft (`inception/requirements/requirements.md`): D1-D4 decided, O2, O4, O5 open; plan draft `inception/plans/execution-plan.md`. Resume 2026-12-09. Prerequisite `feat/web-terms-page` (`3ed7e54`, the /terms and /code-of-conduct pages) pushed, PR to merge.
 
 ## Previous cycles (archived, read-only)
 
