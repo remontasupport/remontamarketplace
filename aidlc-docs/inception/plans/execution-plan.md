@@ -18,11 +18,11 @@ App-only (`apps/app`); no `apps/api`, no migration. One unit, one PR; the n8n si
 
 ## Order of release
 
-1. The user: a new n8n webhook (Webhook node, binary data on) and `N8N_JOB_APPLY_WEBHOOK_URL` in Vercel Preview
-   (a test workflow) and Production.
+1. The user: `N8N_JOB_APPLY_WEBHOOK_URL` in Vercel Production = the current webhook URL (D5); Preview = a test copy of
+   the workflow (or its test URL). The workflow reads a multipart body (fields + binary `profileImage`).
 2. PR -> CI -> preview: sign in as a staging worker, Apply on a job, check n8n received the fields and a readable JPEG
    of the profile; apply with the webhook pointing nowhere still shows "Application Sent!".
-3. Merge (production = the merge), apply once on production, then retire the old webhook URL in n8n.
+3. The live workflow switched to multipart; merge (production = the merge); apply once on production and check n8n.
 
 ## Reuse
 

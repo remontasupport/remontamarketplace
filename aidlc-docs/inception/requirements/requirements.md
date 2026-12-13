@@ -30,6 +30,9 @@ Apply dialog is created and sent to the n8n webhook with the application. Nothin
 | D1 | Download the image on the worker's device? | No: only created and sent (2026-12-13) |
 | D2 | Which layout? | What the worker sees in the Apply dialog (2026-12-13) |
 | D3 | Browser to n8n, or through the app's server? | Through the server, multipart (the proposal accepted with "yes, open the cycle", 2026-12-13) |
+| D4 (O1) | How n8n receives the image | A file (multipart), binary `profileImage` (2026-12-13) |
+| D5 (O2) | A new webhook URL? | **No: keep the current URL**, moved into `N8N_JOB_APPLY_WEBHOOK_URL` (2026-12-13). It stays readable in old copies of the page's code; noted, not acted on |
+| D6 (O3) | Wait for n8n before "Application Sent!"? | No: send in the background (`after()`), failures logged (2026-12-13) |
 
 ## Functional requirements (proposed)
 
@@ -54,10 +57,10 @@ Apply dialog is created and sent to the n8n webhook with the application. Nothin
   URL is no longer public in the page's code (the current URL should be rotated in n8n afterwards: anyone could post to it).
 - No database change, no api (`apps/api`) change: an app-only cycle, rollback = Vercel promote.
 
-## Open questions (to the user)
+## Open questions
 
-| # | Question | Proposed |
-|---|---|---|
-| O1 | How should n8n receive the image: a file (multipart, n8n's Webhook node "binary data") or base64 text in the JSON? | File (multipart): n8n reads it as binary `profileImage` |
-| O2 | Should n8n get a new webhook URL (and the current one, visible in the browser today, be retired)? | Yes: the user creates it in n8n and sets the env variable; the old one is deactivated after the release |
-| O3 | Wait for n8n before showing "Application Sent!" (a few seconds), or send in the background after the reply? | Background (`after()` in Next 15), as today's fire-and-forget, but logged |
+None (O1-O3 answered as D4-D6, 2026-12-13).
+
+**Release note (D5):** the same webhook receives multipart instead of JSON from the moment of the merge, so the live
+n8n workflow must read the fields from a multipart body (strings) and the file from binary `profileImage` before or at
+the merge; the user updates and tests it against the preview first.
