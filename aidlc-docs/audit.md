@@ -6495,3 +6495,9 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **AI Response**: worker-terms was still open (its prerequisite, the /terms page, merged as #183 `e618851`); asked whether to resume, park or close it.
 **User Input (answer)**: "Close it, start new"
 **AI Response**: Closed without code: drafts moved to `archive/worker-terms/inception/`, README written, follow-up 54 (the in-app acceptance) added, state set to between cycles. Asked for the new cycle's topic.
+
+## 2026-12-13: cycle apply-profile-image opened
+**User Input**: "In the workers dashboard, when they hit apply, I want to be downloaded their profile resume as a jpeg and then pass it to the n8n webhook. is that possible? before working, confirm first that there is an n8n webhook to the apply button"
+**AI Response**: Confirmed: `ApplyModal.tsx` posts `{ fullName, email, mobile, userId, zohoId }` from the browser to a hard-coded n8n webhook after `POST /api/worker/jobs/apply`, fire-and-forget. Possible with `html-to-image` (already used by the admin JPEG export). Asked: download on the device, which layout, through the server, multipart or base64.
+**User Input**: "yes, open the cycle. I was mistaken about the download, no need to download to worker's browser, only the image is created. and the layout is what the worker sees"
+**AI Response**: Cycle `apply-profile-image` opened on `aidlc/apply-profile-image` (from `aidlc/worker-terms` `c229785`). Requirements R1-R5 (D1 no download, D2 the dialog's layout, D3 through the server, multipart), open O1-O3; plan U1 `apply-image` (one capture helper shared with the admin exports, the apply route sends the webhook from the server, the URL into an env variable).

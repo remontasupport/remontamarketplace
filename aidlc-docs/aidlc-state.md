@@ -3,8 +3,8 @@
 ## Project Information
 - **Project**: Remonta marketplace monorepo (`apps/app`, `apps/web`, `apps/api`, `packages/*`, `infra/`)
 - **Project Type**: Brownfield
-- **Current Cycle**: none. `worker-terms` closed 2026-12-13 without code (`aidlc-docs/archive/worker-terms/`; follow-up 54).
-- **Current Stage**: between cycles; a new cycle is being opened (2026-12-13).
+- **Current Cycle**: `apply-profile-image` (opened 2026-12-13, record branch `aidlc/apply-profile-image`): on the dashboard Apply, a JPEG of the worker's profile goes to n8n.
+- **Current Stage**: INCEPTION, requirements draft (`inception/requirements/requirements.md`): D1-D3 decided, O1-O3 open; plan `inception/plans/execution-plan.md` (U1 `apply-image`, app only).
 
 ## Previous cycles (archived, read-only)
 
