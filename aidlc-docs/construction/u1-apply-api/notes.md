@@ -44,3 +44,17 @@ api quality: 1,267 passed, 287 skipped (database-gated, Docker down here: **CI's
 4. n8n: the workflow reads multipart (fields + binary `profileImage`) before the prod promotion (the browser's JSON
    post keeps working until U2 merges; the api posts multipart from the promotion on, only for U2's applies).
 5. Promote the image to prod (full sha). U2 merges after.
+
+## Staging (2026-12-13)
+
+- #184 merged (`main` `00293a5`); deploy-api success: `remonta-api-staging-00088-lvf` = image `00293a58ee9b211966b1e67e5c7e8415d4c97e61`.
+  Health 200; the migration finished on rehearse-w1 (column present); no token 401; a worker's apply to an unknown job
+  404 "This job is no longer available.".
+- **Load run 1** (`load-apply.ts`, run `mxlu3csr`; RATE_LIMIT_EXEMPT_IPS set as revision 00089, removed as 00090, env
+  checked identical to before): 1,000 applies over 200 workers and 5 jobs, sent in 4.7 s from one machine.
+  **117 × 201, 883 × 503 (shed: `request failed shed` 868 in the log), 0 × 429**; accepted median 3.6 s, p95 4.5 s;
+  the outbox drained the 117 in 13 s, none DEAD (webhook `off`). Cleanup done.
+- Reading: staging is **one instance** (max 1), `MAX_IN_FLIGHT` 64, `DB_POOL_SIZE` 5: about 26 applies/s per
+  instance, the rest refused at once with 503 + Retry-After (the designed shedding, no hang, no lost write). Prod has
+  up to 10 instances, but adding them takes tens of seconds, so a true same-second burst is shed there too.
+  Nothing was lost or half-written; a 503 means "not saved, try again". So the client must retry.
