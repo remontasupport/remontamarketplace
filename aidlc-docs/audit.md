@@ -6512,3 +6512,5 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **User Input (2026-12-13):** "go with 90 days and 30 per hour, start U1"
 **AI Response:** D9, D10 recorded; U1 `apply-api` construction started.
 **AI Response (2026-12-13):** U1 `apply-api` built on `feat/apply-api` (`2dd8fe4`, pushed): `applyForJob` entry, migration `20261213120000_job_application_image`, outbox handler (multipart, bulkhead), 90-day retention job (report), `N8N_JOB_APPLY_WEBHOOK_URL` secret, `scripts/load-apply.ts`. Gates pass locally; the database tests run in CI. Release order in `construction/u1-apply-api/notes.md` (secrets before the merge).
+**User Input (2026-12-13):** "so what should I do?" ... (gcloud auth login) ... "go"
+**AI Response:** Created `remonta-api-staging-N8N_JOB_APPLY_WEBHOOK_URL` = `off` and `remonta-api-N8N_JOB_APPLY_WEBHOOK_URL` = the current n8n URL (version 1 each, australia-southeast1, label remonta-stage, secretAccessor for the stage's `-run` account, as the other n8n secrets); verified (79 bytes, no newline). Release step 1 done; next: the U1 PR.
