@@ -6509,3 +6509,5 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **AI Response:** Browser capture failure causes (iOS canvas area limit on long profiles, photo load, fonts, browser crash) and fixes; only a server-drawn fallback guarantees an image. At scale the weak point is the self-hosted n8n and the logged-only failure of `a196c07`; proposed the apply on `apps/api` with the outbox (transaction, bucket ticket, paced retries, per-worker limit, a 1,000-apply k6 run).
 **User Input (answers):** fallback "Browser only"; scale "Move to the api (Recommended)"
 **AI Response:** D7, D8 recorded; `a196c07` held; plan revised to U1 `apply-api`, U2 `apply-app`; O6 (image retention), O7 (per-worker limit) open.
+**User Input (2026-12-13):** "go with 90 days and 30 per hour, start U1"
+**AI Response:** D9, D10 recorded; U1 `apply-api` construction started.

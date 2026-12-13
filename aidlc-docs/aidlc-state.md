@@ -4,7 +4,7 @@
 - **Project**: Remonta marketplace monorepo (`apps/app`, `apps/web`, `apps/api`, `packages/*`, `infra/`)
 - **Project Type**: Brownfield
 - **Current Cycle**: `apply-profile-image` (opened 2026-12-13, record branch `aidlc/apply-profile-image`): on the dashboard Apply, a JPEG of the worker's profile goes to n8n.
-- **Current Stage**: INCEPTION revised (D7 browser-only image, D8 apply on `apps/api` + outbox): U1 `apply-api`, U2 `apply-app`; O6, O7 open. The first build `a196c07` held. Plan `inception/plans/execution-plan.md` (U1 `apply-image`, app only).
+- **Current Stage**: INCEPTION revised (D7 browser-only image, D8 apply on `apps/api` + outbox): U1 `apply-api`, U2 `apply-app`; D9 90 days, D10 30/h; CONSTRUCTION of U1 `apply-api` started 2026-12-13. The first build `a196c07` held. Plan `inception/plans/execution-plan.md` (U1 `apply-image`, app only).
 
 ## Previous cycles (archived, read-only)
 

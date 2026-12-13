@@ -93,5 +93,5 @@ applications would be lost. It is replaced by:
 
 | # | Question | Proposed |
 |---|---|---|
-| O6 | Keep the application images in the bucket after n8n has them? | 90 days, then a scheduled job deletes them (report mode first, as `document-version-retention`) |
-| O7 | Per-worker limit on applies | 30 per hour (a real worker applies to a handful; protects against a script) |
+| D9 (O6) | Keep the application images? | **90 days**, then a scheduled job deletes them (report mode first) (user, 2026-12-13) |
+| D10 (O7) | Per-worker limit on applies | **30 per hour** (user, 2026-12-13) |
