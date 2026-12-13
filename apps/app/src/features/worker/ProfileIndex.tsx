@@ -46,24 +46,11 @@ export default function ProfileIndex() {
               </div>
             )}
             <ul className="grid sm:grid-cols-2 gap-3">
-              {links.map((l) =>
-                l.children ? (
-                  <li key={l.id} className="sm:col-span-2">
-                    <h2 className="mt-2 mb-2 font-poppins font-semibold text-gray-900">{l.label}</h2>
-                    <ul className="grid sm:grid-cols-2 gap-3">
-                      {l.children.map((c) => (
-                        <li key={c.id}>
-                          <Card link={c} />
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ) : (
-                  <li key={l.id}>
-                    <Card link={l} />
-                  </li>
-                ),
-              )}
+              {links.map((l) => (
+                <li key={l.id}>
+                  <Card link={l} />
+                </li>
+              ))}
             </ul>
           </>
         )}
