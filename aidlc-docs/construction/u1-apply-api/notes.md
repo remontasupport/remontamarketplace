@@ -58,3 +58,8 @@ api quality: 1,267 passed, 287 skipped (database-gated, Docker down here: **CI's
   instance, the rest refused at once with 503 + Retry-After (the designed shedding, no hang, no lost write). Prod has
   up to 10 instances, but adding them takes tens of seconds, so a true same-second burst is shed there too.
   Nothing was lost or half-written; a 503 means "not saved, try again". So the client must retry.
+- **Load run 2** (the script retries a 503 after Retry-After + 0-2 s jitter, up to 90 s, as U2's dialog will;
+  branch `chore/load-apply-retry`; exemption revision 00091, removed as 00092, env identical, health 200):
+  **1,000/1,000 saved**, 0 × 429, 2,143 503s retried on the way, the last saved **24.5 s** after the burst
+  (per application median 14.2 s, p95 23.7 s); outbox drained in 99 s, none DEAD. PASS.
+  => U2 must retry 503 with Retry-After + jitter for about a minute, keeping "Applying…" on screen.
