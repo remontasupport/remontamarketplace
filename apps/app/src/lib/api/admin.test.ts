@@ -85,7 +85,7 @@ describe('adminApi', () => {
     const env = (code: string, extra: Record<string, unknown> = {}) => ({ error: { code, message: 'x', requestId: 'req-9', ...extra } })
     expect(await harness([{ status: 403, body: env('FORBIDDEN') }]).api.searchWorkers({})).toEqual({ kind: 'forbidden' })
     expect(await harness([{ status: 429, body: env('RATE_LIMITED'), retryAfter: '7' }]).api.searchWorkers({})).toEqual({ kind: 'rateLimited', retryAfterSeconds: 7 })
-    expect(await harness([{ status: 503, body: env('UNAVAILABLE'), retryAfter: '2' }]).api.searchWorkers({})).toEqual({ kind: 'unavailable' })
+    expect(await harness([{ status: 503, body: env('UNAVAILABLE'), retryAfter: '2' }]).api.searchWorkers({})).toEqual({ kind: 'unavailable', retryAfterSeconds: 2 })
     expect(await harness(['network']).api.searchWorkers({})).toEqual({ kind: 'unavailable' })
     const bad = await harness([{ status: 400, body: env('INVALID_REQUEST', { fields: { localityId: ['Unknown suburb'] } }) }]).api.searchWorkers({ localityId: 99 })
     expect(bad).toEqual({ kind: 'failed', status: 400, requestId: 'req-9', fields: { localityId: ['Unknown suburb'] } })

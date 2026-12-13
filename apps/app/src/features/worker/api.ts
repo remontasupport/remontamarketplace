@@ -3,7 +3,7 @@
 // a 401 with a fresh token, and a typed outcome instead of a thrown error. The section
 // saves go through the form engine (saveSection); this client holds the read and the
 // photo calls, which upload files rather than save a body.
-import { createClient, workerContract, type CitizenshipBody, type ComplianceDocument, type ConfirmComplianceDocumentBody, type ConfirmServiceDocumentBody, type SignContractBody, type SignedContract, type TourView, type ActivationView, type RatesRead, type WorkerPhotos, type DocumentLink, type Profile, type ServiceDocument, type ServiceDocumentTicketRequest, type ServiceDocumentTicketResponse, type ServiceRegistrationBody, type ServiceRegistrationView, type ServicesBody, type ServiceTools, type ServiceToolsBody, type ServiceToolsView } from "@remonta/api-contract";
+import { createClient, workerContract, type CitizenshipBody, type ComplianceDocument, type ConfirmComplianceDocumentBody, type ConfirmServiceDocumentBody, type SignContractBody, type SignedContract, type TourView, type ActivationView, type ApplyForJobBody, type JobApplicationView, type RatesRead, type WorkerPhotos, type DocumentLink, type Profile, type ServiceDocument, type ServiceDocumentTicketRequest, type ServiceDocumentTicketResponse, type ServiceRegistrationBody, type ServiceRegistrationView, type ServicesBody, type ServiceTools, type ServiceToolsBody, type ServiceToolsView } from "@remonta/api-contract";
 import { apiToken } from "@/lib/api/admin";
 import { failure, type ApiOutcome } from "@/lib/api/outcome";
 import { Unauthenticated, type TokenSource } from "@/lib/api/token";
@@ -67,6 +67,8 @@ export interface WorkerApi {
   putServiceTools(categoryId: ServiceTools["categoryId"], body: ServiceToolsBody): Promise<ApiOutcome<ServiceTools>>;
   /** worker-rates: the worker's rates, every field null until saved (never cached by the api). Saved through the form engine. */
   getRates(opts?: { cache?: "default" | "reload"; signal?: AbortSignal }): Promise<ApiOutcome<RatesRead>>;
+  /** apply-profile-image U2: apply for an active job, with the uploaded profile image; 404 unknown job, 409 inactive, 403 while impersonating. */
+  applyForJob(jobId: string, body: ApplyForJobBody): Promise<ApiOutcome<JobApplicationView>>;
 }
 
 export interface WorkerApiDeps {
@@ -102,7 +104,8 @@ type EntryName =
   | "putTourSeen"
   | "getServiceTools"
   | "putServiceTools"
-  | "getRates";
+  | "getRates"
+  | "applyForJob";
 
 export function createWorkerApi(deps: WorkerApiDeps): WorkerApi {
   const doFetch = deps.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
@@ -176,6 +179,7 @@ export function createWorkerApi(deps: WorkerApiDeps): WorkerApi {
     getServiceTools: (opts) => call("getServiceTools", {}, opts),
     putServiceTools: (categoryId, body) => call("putServiceTools", { body, params: { categoryId } }),
     getRates: (opts) => call("getRates", {}, opts),
+    applyForJob: (jobId, body) => call("applyForJob", { body, params: { jobId } }),
   };
 }
 
