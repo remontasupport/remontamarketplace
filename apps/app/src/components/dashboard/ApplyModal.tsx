@@ -1,34 +1,33 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useSession } from "next-auth/react";
 import { X } from "lucide-react";
 import { useProfilePreview } from "@/hooks/useProfilePreview";
 import WorkerProfileView from "@/components/profile/WorkerProfileView";
 import Loader from "@/components/ui/Loader";
 import "@/app/styles/profile-preview.css";
 import { checkRequiredSections } from "@/utils/profileSections";
-
-const N8N_WEBHOOK_URL = "https://n8n.srv1137899.hstgr.cloud/webhook/ea912076-f38d-4484-bd05-40e6cb5ae6c1";
+import { captureProfileJpeg } from "@/lib/profileImage";
 
 interface ApplyModalProps {
   jobTitle: string;
   jobId: string;
-  jobZohoId: string;
   jobService?: string | null;
   onClose: () => void;
   onApplied: () => void;
   initialStep?: 'prompt' | 'profile';
 }
 
-function ApplyModalContent({ jobTitle, jobId, jobZohoId, jobService, onClose, onApplied, initialStep = 'prompt' }: ApplyModalProps) {
+function ApplyModalContent({ jobTitle, jobId, jobService, onClose, onApplied, initialStep = 'prompt' }: ApplyModalProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const applyJobId = searchParams.get('apply');
   const [step, setStep] = useState<'prompt' | 'profile' | 'success'>(initialStep);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // The profile as the worker sees it here: its JPEG goes with the application (the server sends it to n8n)
+  const profileRef = useRef<HTMLDivElement>(null);
 
   const handleCancel = () => {
     sessionStorage.removeItem('remonta_apply_context');
@@ -39,31 +38,16 @@ function ApplyModalContent({ jobTitle, jobId, jobZohoId, jobService, onClose, on
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      const res = await fetch('/api/worker/jobs/apply', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jobId }),
-      });
+      const form = new FormData();
+      form.append('jobId', jobId);
+      const image = profileRef.current ? await captureProfileJpeg(profileRef.current) : null;
+      if (image) form.append('profileImage', image, 'profile.jpeg');
+      const res = await fetch('/api/worker/jobs/apply', { method: 'POST', body: form });
       const data = await res.json();
       if (!res.ok) {
         setSubmitError(data.error ?? 'Something went wrong. Please try again.');
         return;
       }
-
-      // Fire-and-forget webhook — does not block or fail the apply flow
-      const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ');
-      const userId = session?.user?.id ?? '';
-      fetch(N8N_WEBHOOK_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fullName,
-          email: session?.user?.email ?? '',
-          mobile: profile?.mobile ?? '',
-          userId,
-          zohoId: jobZohoId,
-        }),
-      }).catch(() => {}); // silently ignore webhook errors
 
       setStep('success');
     } catch {
@@ -73,7 +57,6 @@ function ApplyModalContent({ jobTitle, jobId, jobZohoId, jobService, onClose, on
     }
   };
   const { data: profileData, isLoading, error } = useProfilePreview();
-  const { data: session } = useSession();
 
   // Lock body scroll when modal is open
   useEffect(() => {
@@ -246,7 +229,7 @@ function ApplyModalContent({ jobTitle, jobId, jobZohoId, jobService, onClose, on
             )}
 
             {!isLoading && profile && (
-              <div className="profile-preview-page">
+              <div className="profile-preview-page" ref={profileRef}>
                 {/* Profile Header */}
                 <div className="profile-preview-header">
                   <div className="profile-preview-header-content">

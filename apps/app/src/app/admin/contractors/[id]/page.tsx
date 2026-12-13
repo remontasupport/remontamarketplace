@@ -14,6 +14,7 @@ import type { MaskedBankAccount } from '@/lib/bankAccount'
 import { adminApi } from '@/lib/api/admin'
 import WorkerToolsLine, { toolServiceNamed } from './WorkerToolsLine'
 import './contractor-profile.css'
+import { captureElementImage, downloadDataUrl, profileFileName } from '@/lib/profileImage'
 
 interface WorkerProfile {
   id: string
@@ -169,81 +170,34 @@ export default function WorkerDetailPage() {
       // Wait a bit for any pending renders
       await new Promise(resolve => setTimeout(resolve, 100))
 
-      // Dynamically import library
-      const { toJpeg } = await import('html-to-image')
-
       // Get the profile card element
       const element = document.querySelector('.profile-card') as HTMLElement
       if (!element) {
         throw new Error('Profile card not found')
       }
 
-      // Temporarily hide the "Change Photo" button for download
-      const changePhotoOverlay = document.querySelector('.photo-change-overlay') as HTMLElement
-      const originalDisplay = changePhotoOverlay?.style.display
-      if (changePhotoOverlay) {
-        changePhotoOverlay.style.display = 'none'
-      }
-
-      // Store original styles
-      const originalBoxShadow = element.style.boxShadow
-      const originalBorderRadius = element.style.borderRadius
-      const originalBackground = element.style.background
-
-      // Remove visual effects for cleaner image
-      element.style.boxShadow = 'none'
-      element.style.borderRadius = '0'
-      // Override the card's white background with the actual column colors so any
-      // gap at the very top (html-to-image rendering quirk) shows the correct colors
-      // instead of white. Left 35% = blue-gray, right 65% = dark navy.
-      element.style.background = 'linear-gradient(to right, #B1C3CD 35%, #0C1628 35%)'
-
       // Scroll element into view for accurate capture
       element.scrollIntoView({ block: 'start', behavior: 'instant' })
       await new Promise(resolve => setTimeout(resolve, 100))
 
-      // Explicitly set heights so columns fill the full card (fixes white-space issue
-      // when parent uses aspect-ratio instead of a definite height)
-      const cardHeight = element.offsetHeight
-      const contentEl = element.querySelector('.profile-content') as HTMLElement
-      const leftCol = element.querySelector('.profile-left-column') as HTMLElement
-      const rightCol = element.querySelector('.profile-right-column') as HTMLElement
-
-      const prevContentH = contentEl?.style.height ?? ''
-      const prevLeftH = leftCol?.style.height ?? ''
-      const prevRightH = rightCol?.style.height ?? ''
-
-      if (contentEl) contentEl.style.height = `${cardHeight}px`
-      if (leftCol) leftCol.style.height = `${cardHeight}px`
-      if (rightCol) rightCol.style.height = `${cardHeight}px`
-
-      // Generate JPEG from HTML with high quality
-      const dataUrl = await toJpeg(element, {
+      // Explicit heights so the columns fill the whole card (the parent uses aspect-ratio, not a definite height)
+      const cardHeight = `${element.offsetHeight}px`
+      const dataUrl = await captureElementImage(element, {
         quality: 0.95,
         pixelRatio: 3,
-        backgroundColor: '#ffffff',
+        settleMs: 0,
+        hide: ['.photo-change-overlay'],
+        styles: [
+          // The card's own colours behind any gap at the very top (an html-to-image quirk) instead of white:
+          // left 35% blue-grey, right 65% dark navy. No shadow or rounding in the image.
+          [element, { 'box-shadow': 'none', 'border-radius': '0', background: 'linear-gradient(to right, #B1C3CD 35%, #0C1628 35%)' }],
+          [element.querySelector<HTMLElement>('.profile-content'), { height: cardHeight }],
+          [element.querySelector<HTMLElement>('.profile-left-column'), { height: cardHeight }],
+          [element.querySelector<HTMLElement>('.profile-right-column'), { height: cardHeight }],
+        ],
       })
 
-      // Restore heights
-      if (contentEl) contentEl.style.height = prevContentH
-      if (leftCol) leftCol.style.height = prevLeftH
-      if (rightCol) rightCol.style.height = prevRightH
-
-      // Restore original styles
-      element.style.boxShadow = originalBoxShadow
-      element.style.borderRadius = originalBorderRadius
-      element.style.background = originalBackground
-      if (changePhotoOverlay) {
-        changePhotoOverlay.style.display = originalDisplay || ''
-      }
-
-      // Download JPEG
-      const lastInitial = data?.data?.lastName?.charAt(0) ?? '';
-      const fileName = `${data?.data?.firstName}${lastInitial}_Profile.jpeg`
-      const link = document.createElement('a')
-      link.download = fileName
-      link.href = dataUrl
-      link.click()
+      downloadDataUrl(dataUrl, profileFileName(data?.data?.firstName, data?.data?.lastName, 'jpeg'))
 
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : 'Unknown error'

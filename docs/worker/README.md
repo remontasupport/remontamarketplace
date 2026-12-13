@@ -398,3 +398,26 @@ keep working until each unit moves them.
 
 Saving a section never recomputes the percentage (it is computed on every read); only the name, bio, personal
 info, ABN, photo and service-area writes recompute the stored flags, because only they can change one.
+
+## 10. Applying for a job: the n8n webhook with the profile image (`apps/app`, apply-profile-image, 2026-12-13)
+
+The dashboard's Apply dialog (`src/components/dashboard/ApplyModal.tsx`) shows the worker's profile; on **Apply** the
+browser makes a JPEG of that profile exactly as shown (`captureProfileJpeg` in `src/lib/profileImage.ts`, the helper
+the admin profile downloads use too; at most 4 MB, a lighter second try for a very long profile, nothing downloaded)
+and posts multipart `jobId` + `profileImage` to `POST /api/worker/jobs/apply` (worker session only).
+
+The route saves the `JobApplication` (PENDING; 404 unknown job, 410 inactive), answers, and then, in `after()`, posts
+multipart to **`N8N_JOB_APPLY_WEBHOOK_URL`** (Vercel, per scope):
+
+| Field | Value |
+|---|---|
+| `fullName` | the worker profile's first and last name |
+| `email` | the session's email |
+| `mobile` | the worker profile's mobile |
+| `userId` | the worker's user id |
+| `zohoId` | the job's Zoho id (`Job.zohoId`) |
+| `profileImage` | file `profile.jpeg` (`image/jpeg`); absent when the browser could not make it or the server refused it (not a JPEG by type and signature, or over 4 MB) |
+
+Neither the image nor n8n can fail the application: a failed or unset webhook is logged (`[Job apply] ...` with the
+job and user ids), and the worker sees "Application Sent!". A JSON body (`{ jobId }`, a page loaded before this
+release, which posts the webhook from the browser itself) saves the application and sends no webhook.

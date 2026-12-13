@@ -102,7 +102,7 @@ export default function NewsSlider({ jobs, isLoading = false, appliedJobIds = []
   const [searchArea, setSearchArea] = useState('');
   const [resolvedState, setResolvedState] = useState<string | null>(null);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
-  const [applyJob, setApplyJob] = useState<{ title: string; jobId: string; jobZohoId: string; jobService?: string | null; initialStep?: 'prompt' | 'profile' } | null>(null);
+  const [applyJob, setApplyJob] = useState<{ title: string; jobId: string; jobService?: string | null; initialStep?: 'prompt' | 'profile' } | null>(null);
   // Optimistic set — merges server-fetched applied IDs with any applied this session
   const [localAppliedIds, setLocalAppliedIds] = useState<Set<string>>(() => new Set(appliedJobIds));
 
@@ -114,7 +114,7 @@ export default function NewsSlider({ jobs, isLoading = false, appliedJobIds = []
     if (!applyId || jobs.length === 0) return;
     const job = jobs.find((j) => isApplyJob(j, applyId));
     if (!job) return;
-    setApplyJob((prev) => prev ?? { title: jobTitle(job), jobId: job.id, jobZohoId: job.zohoId, jobService: job.service, initialStep: 'profile' });
+    setApplyJob((prev) => prev ?? { title: jobTitle(job), jobId: job.id, jobService: job.service, initialStep: 'profile' });
   }, [jobs, applyId]);
   // The link names no listed job (a typo, or the job closed): say so instead of opening nothing.
   const applyJobMissing = !!applyId && !jobs.some((j) => isApplyJob(j, applyId));
@@ -129,7 +129,7 @@ export default function NewsSlider({ jobs, isLoading = false, appliedJobIds = []
   };
   const openJob = (job: Job) => {
     setApplyParam(job.id);
-    setApplyJob({ title: jobTitle(job), jobId: job.id, jobZohoId: job.zohoId, jobService: job.service });
+    setApplyJob({ title: jobTitle(job), jobId: job.id, jobService: job.service });
   };
   const closeJob = () => {
     setApplyParam(null);
@@ -375,7 +375,6 @@ export default function NewsSlider({ jobs, isLoading = false, appliedJobIds = []
       <ApplyModal
         jobTitle={applyJob.title}
         jobId={applyJob.jobId}
-        jobZohoId={applyJob.jobZohoId}
         jobService={applyJob.jobService}
         initialStep={applyJob.initialStep}
         onClose={closeJob}

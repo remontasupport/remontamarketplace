@@ -12,6 +12,7 @@ import { useProfileEditor } from "@/hooks/useProfileEditor";
 import { useQuery } from "@tanstack/react-query";
 import { adminApi } from "@/lib/api/admin";
 import "@/app/styles/profile-preview.css";
+import { captureElementImage, downloadDataUrl, profileFileName } from "@/lib/profileImage";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -192,8 +193,6 @@ export default function AdminWorkerProfilePage({ params }: PageProps) {
     const CAPTURE_WIDTH = 1200;
 
     const element = document.querySelector('.profile-preview-page') as HTMLElement;
-    const origWidth = element?.style.width ?? '';
-    const origMaxWidth = element?.style.maxWidth ?? '';
 
     try {
       setIsDownloadingPDF(true);
@@ -202,34 +201,17 @@ export default function AdminWorkerProfilePage({ params }: PageProps) {
 
       await new Promise(resolve => setTimeout(resolve, 100));
 
-      const { toPng } = await import('html-to-image');
       const { jsPDF } = await import('jspdf');
 
-      // Fix capture width for consistent layout
-      element.style.width = `${CAPTURE_WIDTH}px`;
-      element.style.maxWidth = `${CAPTURE_WIDTH}px`;
-      void element.getBoundingClientRect();
-      await new Promise(resolve => setTimeout(resolve, 150));
-
-      const originalBoxShadow = element.style.boxShadow;
-      const originalBorderRadius = element.style.borderRadius;
-
-      const headerSection = element.querySelector('.profile-preview-back-section') as HTMLElement | null;
-      const origHeaderDisplay = headerSection?.style.display ?? '';
-      if (headerSection) headerSection.style.display = 'none';
-
-      element.style.boxShadow = 'none';
-      element.style.borderRadius = '0';
-
-      const dataUrl = await toPng(element, {
+      // A fixed capture width for a consistent layout; no shadow, rounding or back button in the image
+      const dataUrl = await captureElementImage(element, {
+        format: 'png',
         quality: 1.0,
         pixelRatio: 2,
-        backgroundColor: '#ffffff',
+        width: CAPTURE_WIDTH,
+        hide: ['.profile-preview-back-section'],
+        styles: [[element, { 'box-shadow': 'none', 'border-radius': '0' }]],
       });
-
-      element.style.boxShadow = originalBoxShadow;
-      element.style.borderRadius = originalBorderRadius;
-      if (headerSection) headerSection.style.display = origHeaderDisplay;
 
       // Load image to get dimensions
       const img = document.createElement('img');
@@ -262,17 +244,12 @@ export default function AdminWorkerProfilePage({ params }: PageProps) {
         pageNum++;
       }
 
-      const lastInitial = profileData?.profile?.lastName?.charAt(0) ?? '';
-      pdf.save(`${profileData?.profile?.firstName}${lastInitial}_Profile.pdf`);
+      pdf.save(profileFileName(profileData?.profile?.firstName, profileData?.profile?.lastName, 'pdf'));
 
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : 'Unknown error';
       alert(`Failed to generate PDF: ${errorMsg}`);
     } finally {
-      if (element) {
-        element.style.width = origWidth;
-        element.style.maxWidth = origMaxWidth;
-      }
       setIsDownloadingPDF(false);
     }
   }, [profileData?.profile?.firstName, profileData?.profile?.lastName]);
@@ -282,8 +259,6 @@ export default function AdminWorkerProfilePage({ params }: PageProps) {
     const CAPTURE_WIDTH = 1600;
 
     const element = document.querySelector('.profile-preview-page') as HTMLElement;
-    const origWidth = element?.style.width ?? '';
-    const origMaxWidth = element?.style.maxWidth ?? '';
 
     try {
       setShowDownloadDropdown(false);
@@ -293,42 +268,22 @@ export default function AdminWorkerProfilePage({ params }: PageProps) {
 
       await new Promise(resolve => setTimeout(resolve, 100));
 
-      const { toJpeg } = await import('html-to-image');
-
-      element.style.width = `${CAPTURE_WIDTH}px`;
-      element.style.maxWidth = `${CAPTURE_WIDTH}px`;
-      void element.getBoundingClientRect();
-
-      element.classList.add('downloading');
-      await new Promise(resolve => setTimeout(resolve, 200));
-
-      const headerSection = element.querySelector('.profile-preview-back-section') as HTMLElement | null;
-      const origHeaderDisplay = headerSection?.style.display ?? '';
-      if (headerSection) headerSection.style.display = 'none';
-
-      const dataUrl = await toJpeg(element, {
+      // `downloading` enlarges the fonts for the wide image; the back button is left out
+      const dataUrl = await captureElementImage(element, {
         quality: 0.95,
         pixelRatio: 2,
-        backgroundColor: '#ffffff',
+        width: CAPTURE_WIDTH,
+        className: 'downloading',
+        hide: ['.profile-preview-back-section'],
+        settleMs: 200,
       });
 
-      if (headerSection) headerSection.style.display = origHeaderDisplay;
-
-      const link = document.createElement('a');
-      const lastInitial = profileData?.profile?.lastName?.charAt(0) ?? '';
-      link.download = `${profileData?.profile?.firstName}${lastInitial}_Profile.jpeg`;
-      link.href = dataUrl;
-      link.click();
+      downloadDataUrl(dataUrl, profileFileName(profileData?.profile?.firstName, profileData?.profile?.lastName, 'jpeg'));
 
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : 'Unknown error';
       alert(`Failed to generate JPEG: ${errorMsg}`);
     } finally {
-      if (element) {
-        element.style.width = origWidth;
-        element.style.maxWidth = origMaxWidth;
-        element.classList.remove('downloading');
-      }
       setIsDownloadingJPEG(false);
     }
   }, [profileData?.profile?.firstName, profileData?.profile?.lastName]);
