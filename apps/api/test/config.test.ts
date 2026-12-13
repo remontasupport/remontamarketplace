@@ -88,6 +88,16 @@ describe('loadConfig', () => {
     expect(on.outboundHosts).toContain('zoho-flows.example.test')
   })
 
+  it('apply-profile-image: the job apply webhook is optional, `off` means none, a URL joins the outbound hosts; retention reports by default', () => {
+    const off = loadConfig({ ...complete, N8N_JOB_APPLY_WEBHOOK_URL: 'off' })
+    expect(off.N8N_JOB_APPLY_WEBHOOK_URL).toBeUndefined()
+    expect(off.APPLICATION_IMAGE_RETENTION).toBe('report')
+    expect(off.JOB_APPLY_WEBHOOK_CONCURRENCY).toBe(4)
+    const on = loadConfig({ ...complete, N8N_REGISTRATION_WEBHOOK_URL: undefined, N8N_JOB_APPLY_WEBHOOK_URL: 'https://apply-flows.example.test/webhook/a' })
+    expect(on.outboundHosts).toContain('apply-flows.example.test')
+    expect(problems({ ...complete, N8N_JOB_APPLY_WEBHOOK_URL: 'http://apply-flows.example.test/webhook/a' }).join()).toContain('N8N_JOB_APPLY_WEBHOOK_URL')
+  })
+
   it('names the photo bucket per stage and needs the Blob token (the clean copies live in Blob)', () => {
     expect(problems({ ...complete, BLOB_READ_WRITE_TOKEN: undefined }).join()).toContain('BLOB_READ_WRITE_TOKEN')
     expect(problems({ ...complete, PHOTO_BUCKET: 'Not A Bucket' }).join()).toContain('PHOTO_BUCKET')

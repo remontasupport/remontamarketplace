@@ -22,7 +22,8 @@ export interface SafeRequest<S extends z.ZodType | undefined> {
   method: 'GET' | 'POST'
   url: string
   headers?: Record<string, string>
-  body?: string | URLSearchParams
+  /** A FormData body is sent as multipart; leave its content-type out (fetch sets it, with the boundary). */
+  body?: string | URLSearchParams | FormData
   /** Parse the body with this schema (JSON, or the text itself with responseType 'text'). Omit to ignore the body. */
   schema?: S
   responseType?: 'json' | 'text'

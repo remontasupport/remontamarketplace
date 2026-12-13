@@ -195,6 +195,30 @@ parses `GET /v1/worker/profile` strictly, so a new field there would break it. D
 To show a worker the tour again: `UPDATE worker_profiles SET "tourSeenAt" = NULL WHERE "userId" = '<id>';` (staging
 or by hand; there is no entry for it).
 
+### Applying for a job (apply-profile-image U1, 2026-12-13)
+
+| Entry | Body | Rules |
+|---|---|---|
+| `POST /v1/worker/jobs/:jobId/applications` | `{imageUploadId?}` (a uuid from `POST /v1/worker/service-documents/tickets` with `contentType: image/jpeg`, the file uploaded to the bucket first) | 201 `{applicationId, status: 'PENDING', imageAttached}`. One transaction: the `job_applications` row (created; or a `WITHDRAWN` one set back to `PENDING`) and the outbox event `JobApplicationSubmitted {applicationId}`; an application already `PENDING` (a double click, a retry, two at once) queues nothing again and answers the same row, keeping its image (one it lacked is attached; a second is deleted, as is the old image of a withdrawn application applied again with a new one: no file is left that no row names). **The image is best-effort**: checked (a JPEG by its bytes, at most 4 MB), moved to `applications/<profileId>/<uploadId>.jpg` and its key stored in `profileImageKey`; anything wrong with it (another type, too large, never uploaded, the bucket down) is logged and the application goes ahead without it (`imageAttached: false`). 404 unknown job, 409 inactive job, 403 while an admin impersonates, 404 without a profile. Audited `JOB_APPLICATION` (`jobId`, `applicationId`, `profileId`, `imageAttached`, `queued`). **30 per hour per worker**, 120 a minute per IP. Withdrawing stays in the app (`PATCH /api/worker/jobs/apply`) |
+
+**The n8n notice** (`modules/worker/outbox/job-apply-webhook.ts`): the dispatcher posts each event, multipart, to
+`N8N_JOB_APPLY_WEBHOOK_URL` (Secret Manager per stage; `off` = nothing sent, staging's default). Fields read at send
+time: `fullName`, `email`, `mobile`, `userId`, `zohoId` (the job's), `applicationId`, `eventId` (the idempotency key: a
+retry can deliver an event twice), `event: 'JobApplicationSubmitted'`, and the file `profileImage` (`profile.jpeg`,
+`image/jpeg`) when the application has one that still exists. At most `JOB_APPLY_WEBHOOK_CONCURRENCY` (4) posts at a
+time per instance, 12 s each; the rest wait, then retry with the outbox's backoff (2, 4, 8, 16, 32 min, then DEAD and
+the `outbox-dead-letter` alert). A 4xx other than 408/429 is DEAD at once; 5xx, timeouts and a bucket that cannot be
+read retry. A burst of applications therefore reaches n8n at a steady pace instead of all at once, and none is lost
+while n8n is down for less than about an hour.
+
+**Retention (D9):** the daily `application-image-retention` job deletes the images of applications last changed more
+than 90 days ago and clears the key; the rows stay. `APPLICATION_IMAGE_RETENTION=report` (the first release) only
+counts them; `apply` deletes.
+
+**Load test (R10):** `apps/api/scripts/load-apply.ts` sends N applications at once to staging (default 1,000 over 200
+workers and 5 throw-away jobs), waits for the outbox to drain and cleans up; set `RATE_LIMIT_EXEMPT_IPS` on staging to
+the runner's address first. Its thresholds: every apply 201, no 429/5xx, p95 under 3 s, the outbox drained, nothing DEAD.
+
 ## 3. Caching
 
 Each 200 (except `GET /v1/worker/tour`, never cached) carries `Cache-Control: private, max-age=60`, `Vary: Authorization` and a strong `ETag` (a hash of the

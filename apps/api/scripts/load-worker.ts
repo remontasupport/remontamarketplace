@@ -172,14 +172,14 @@ interface Worker {
   hoursBody: string | null
 }
 
-function secret(name: string): string {
+export function secret(name: string): string {
   const explicit = process.env[`STAGING_${name}`]
   if (explicit) return explicit.trim()
   if (!/^[A-Z_]+$/.test(name)) throw new Error(`bad secret name ${name}`)
   return execSync(`gcloud secrets versions access latest --secret=remonta-api-staging-${name}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
 }
 
-async function mint(sub: string, key: Uint8Array, ttlS = 300): Promise<string> {
+export async function mint(sub: string, key: Uint8Array, ttlS = 300): Promise<string> {
   const now = Math.floor(Date.now() / 1000)
   return new SignJWT({ sub, role: 'WORKER', iss: 'remonta-app', aud: 'remonta-api', jti: crypto.randomUUID() })
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT', kid: 'current' })

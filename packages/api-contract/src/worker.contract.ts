@@ -15,7 +15,8 @@ import * as z from 'zod'
 import { CARE_DOMAINS } from './admin.contract'
 import { defineContract } from './define'
 import { workerPhotosSchema } from './photos'
-import { meta } from './meta'
+import { applyForJobBodySchema, APPLICATIONS_PER_HOUR, jobApplicationSchema, jobParamsSchema } from './job-applications'
+import { meta, type RateWindow } from './meta'
 import { photoTicketRequestSchema, photoTicketResponseSchema } from './registration.contract'
 import { ratesBodySchema, ratesReadSchema, ratesViewSchema } from './rates'
 import {
@@ -80,6 +81,8 @@ export const WORKER_PRIVATE_CACHE_SECONDS = 60
  * without a migration per section.
  */
 export const PROFILE_UPDATE = 'PROFILE_UPDATE'
+/** apply-profile-image U1: a worker's job application (the database's AuditAction value). */
+export const JOB_APPLICATION = 'JOB_APPLICATION'
 
 /**
  * A role-restricted GET for the worker's own data: per-user and per-IP limits, privately cacheable (R8.1).
@@ -102,15 +105,16 @@ export const workerRead = (opts: { privateCacheSeconds?: number; noCache?: true 
 
 /**
  * A write to the worker's own data: tighter limits, a body limit and a mandatory audit
- * action (R8.1). `limit` lowers the per-user rule for one entry (the photo ticket, U2).
+ * action (R8.1). `limit` lowers the per-user rule for one entry (the photo ticket, U2); `window` widens its window
+ * (the job apply's 30 per hour).
  */
-export const workerWrite = (audit: string, opts: { maxBodyKb?: number; limit?: number } = {}) => {
+export const workerWrite = (audit: string, opts: { maxBodyKb?: number; limit?: number; window?: RateWindow } = {}) => {
   if (typeof audit !== 'string' || !audit) throw new Error('workerWrite: an audit action is required on every worker write (R8.1)')
   return meta({
     access: { roles: ['WORKER'] },
     bot: 'none',
     rateLimit: [
-      { per: 'user', limit: opts.limit ?? WORKER_WRITE_LIMITS.user, window: '1m' },
+      { per: 'user', limit: opts.limit ?? WORKER_WRITE_LIMITS.user, window: opts.window ?? '1m' },
       { per: 'ip', limit: WORKER_WRITE_LIMITS.ip, window: '1m' },
     ],
     maxBodyKb: opts.maxBodyKb ?? 16,
@@ -436,6 +440,9 @@ export const workerContract = defineContract('worker', {
   getTour: { method: 'GET', path: '/v1/worker/tour', summary: 'When the worker first ended the dashboard tour (or chose "Not now"); null when not yet. Never cached.', responses: { 200: tourViewSchema }, meta: workerRead({ noCache: true }) },
   // worker-activation U1 (BR-9): the dashboard's "awaiting approval" note. Never cached: the note goes on the next load after an admin switches the worker on.
   getActivation: { method: 'GET', path: '/v1/worker/activation', summary: 'Whether an admin has switched the worker on (shown to clients and in the public list). Never cached.', responses: { 200: activationViewSchema }, meta: workerRead({ noCache: true }) },
+  // ---- apply-profile-image U1: the dashboard Apply. The profile JPEG is uploaded first by createServiceDocumentTicket
+  // (contentType image/jpeg); the webhook to n8n is the outbox's, never the request's.
+  applyForJob: { method: 'POST', path: '/v1/worker/jobs/:jobId/applications', summary: 'Apply for an active job, with the JPEG of the profile the worker saw (uploaded first by the document ticket; optional). The application (PENDING; a re-apply after a withdrawal sets it back) and the n8n notice are saved together; n8n is told by the outbox, with retries. 404 unknown job, 409 inactive; 30 per hour; refused while an admin impersonates the worker.', pathParams: jobParamsSchema, body: json(applyForJobBodySchema), responses: { 201: jobApplicationSchema }, meta: workerWrite(JOB_APPLICATION, { maxBodyKb: 1, limit: APPLICATIONS_PER_HOUR, window: '1h' }) },
   putTourSeen: { method: 'PUT', path: '/v1/worker/tour/seen', summary: 'Record that the worker has seen the tour; the first time is kept. No body; the time is the api clock. Refused while an admin impersonates the worker.', responses: { 200: tourViewSchema }, meta: workerWrite(PROFILE_UPDATE, { maxBodyKb: 1 }) },
 })
 

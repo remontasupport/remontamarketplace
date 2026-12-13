@@ -27,6 +27,7 @@ import { writeAbn, writeSignedEngagement, writeBio, writeDateOfBirth, writeGende
 import { readActivation } from './application/sections/activation'
 import { assertNotImpersonating, markTourSeen, readTour } from './application/sections/tour'
 import { getCompletion, type CompletionModel } from './application/completion-items'
+import { applyForJob } from './application/job-applications'
 
 export interface WorkerModuleDeps {
   db: Db
@@ -304,6 +305,11 @@ export function workerHandlers(deps: WorkerModuleDeps) {
       ctx.log.info({ entry: 'worker.getActivation', userId: ctx.principal!.userId, activated: body.activated }, 'worker activation read')
       return { status: 200, body }
     },
+    // apply-profile-image U1: the application and the n8n notice in one transaction; the image best-effort (no bucket: without it).
+    applyForJob: async (req, ctx) => ({
+      status: 201,
+      body: await applyForJob({ db: deps.db, now: deps.clock(), bucket: deps.photos?.bucket, log: ctx.log, audit: ctx.audit }, ctx.principal!, req.params.jobId, req.body),
+    }),
     putTourSeen: async (_req, ctx) => {
       assertNotImpersonating(ctx.principal!)
       return { status: 200, body: await replaceSection(s, ctx, { section: 'putTourSeen', completion: false }, (tx, p) => markTourSeen(tx, p.id, deps.clock())) }

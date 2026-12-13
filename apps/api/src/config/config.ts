@@ -69,6 +69,16 @@ const envSchema = z.object({
    * worker's Zoho record). `off` (staging, never the live webhook) means none is sent.
    */
   N8N_WORKER_PROFILE_WEBHOOK_URL: z.union([z.literal('off').transform(() => undefined), httpsUrl]).optional(),
+  /**
+   * apply-profile-image U1: the n8n workflow told of a worker's job application, with the profile image (multipart;
+   * production: the URL the dashboard's Apply posted to from the browser before). `off` (staging, unless a test
+   * workflow) means none is sent.
+   */
+  N8N_JOB_APPLY_WEBHOOK_URL: z.union([z.literal('off').transform(() => undefined), httpsUrl]).optional(),
+  /** Job-apply webhook posts in flight per instance: the rest wait, then retry with the outbox's backoff. */
+  JOB_APPLY_WEBHOOK_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(4),
+  /** apply-profile-image U1 (D9): the 90-day job only counts the application images (`report`, the first release) or deletes them (`apply`). */
+  APPLICATION_IMAGE_RETENTION: z.enum(['report', 'apply']).default('report'),
 
   /** Keys the IP hash stored with staged photos, so raw IPs are never stored. */
   IP_HASH_SECRET: z.string().min(32, 'missing or shorter than 32 characters'),
@@ -158,7 +168,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       'www.google.com', // reCAPTCHA siteverify
       'api.resend.com',
       'api.pwnedpasswords.com', // HIBP k-anonymity range API
-      ...[e.N8N_REGISTRATION_WEBHOOK_URL, e.N8N_SERVICE_REQUEST_WEBHOOK_URL, e.N8N_WORKER_PROFILE_WEBHOOK_URL].flatMap((u) => (u ? [new URL(u).hostname] : [])),
+      ...[e.N8N_REGISTRATION_WEBHOOK_URL, e.N8N_SERVICE_REQUEST_WEBHOOK_URL, e.N8N_WORKER_PROFILE_WEBHOOK_URL, e.N8N_JOB_APPLY_WEBHOOK_URL].flatMap((u) => (u ? [new URL(u).hostname] : [])),
     ].filter((h, i, all) => all.indexOf(h) === i),
   }
 }

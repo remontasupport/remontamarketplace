@@ -38,6 +38,8 @@ export const SECRET_NAMES = [
   'N8N_SERVICE_REQUEST_WEBHOOK_URL',
   // worker-zoho-sync U1: the n8n workflow told of a worker's Account Details change (Zoho); staging holds `off` unless a test workflow.
   'N8N_WORKER_PROFILE_WEBHOOK_URL',
+  // apply-profile-image U1: the n8n workflow told of a job application (multipart, with the profile image); staging holds `off` unless a test workflow.
+  'N8N_JOB_APPLY_WEBHOOK_URL',
   'API_TOKEN_SECRET',
   'API_TOKEN_SECRET_PREVIOUS',
 ] as const
