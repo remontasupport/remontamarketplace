@@ -33,6 +33,15 @@ export interface WebhookApplicant {
   email: string
 }
 
+/**
+ * The image's file name: the worker's name (`Sam Ng.jpeg`), with only letters, digits, spaces, hyphens, apostrophes and
+ * dots kept, at most 100 characters; `profile.jpeg` when nothing is left.
+ */
+export function imageFileNameOf(fullName: string): string {
+  const clean = fullName.normalize('NFC').replace(/[^\p{L}\p{N} .'-]/gu, '').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 100).trim()
+  return `${clean || 'profile'}.jpeg`
+}
+
 /** The text fields n8n receives (the workflow's contract; docs/worker/README.md). */
 export function jobApplyFieldsOf(eventId: string, a: WebhookApplication, w: WebhookApplicant): Record<string, string> {
   return {
@@ -95,7 +104,7 @@ export function jobApplyWebhookHandler(deps: JobApplyWebhookDeps): OutboxHandler
       const fields = jobApplyFieldsOf(event.id, application, { email: worker.email, ...(worker.workerProfile ?? { firstName: null, lastName: null, mobile: null }) })
       for (const [k, v] of Object.entries(fields)) form.append(k, v)
       const image = await imageOf(deps, application.profileImageKey, event.id)
-      if (image) form.append('profileImage', new Blob([new Uint8Array(image)], { type: 'image/jpeg' }), 'profile.jpeg')
+      if (image) form.append('profileImage', new Blob([new Uint8Array(image)], { type: 'image/jpeg' }), imageFileNameOf(fields.fullName ?? ''))
       await postWebhook(deps.http, url, form, 'job apply', { timeoutMs: MULTIPART_TIMEOUT_MS })
     })
   }

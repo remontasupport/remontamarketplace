@@ -204,7 +204,7 @@ or by hand; there is no entry for it).
 **The n8n notice** (`modules/worker/outbox/job-apply-webhook.ts`): the dispatcher posts each event, multipart, to
 `N8N_JOB_APPLY_WEBHOOK_URL` (Secret Manager per stage; `off` = nothing sent, staging's default). Fields read at send
 time: `fullName`, `email`, `mobile`, `userId`, `zohoId` (the job's), `applicationId`, `eventId` (the idempotency key: a
-retry can deliver an event twice), `event: 'JobApplicationSubmitted'`, and the file `profileImage` (`profile.jpeg`,
+retry can deliver an event twice), `event: 'JobApplicationSubmitted'`, and the file `profileImage` (named after the worker, `Sam Ng.jpeg`; `profile.jpeg` without a name;
 `image/jpeg`) when the application has one that still exists. At most `JOB_APPLY_WEBHOOK_CONCURRENCY` (4) posts at a
 time per instance, 12 s each; the rest wait, then retry with the outbox's backoff (2, 4, 8, 16, 32 min, then DEAD and
 the `outbox-dead-letter` alert). A 4xx other than 408/429 is DEAD at once; 5xx, timeouts and a bucket that cannot be
@@ -216,7 +216,7 @@ than 90 days ago and clears the key; the rows stay. `APPLICATION_IMAGE_RETENTION
 counts them; `apply` deletes.
 
 **The dashboard's Apply (U2):** `components/dashboard/ApplyModal.tsx` -> `features/worker/apply.ts`. The image is the
-profile exactly as the dialog shows it (`.profile-preview-page`), made in the browser by `captureProfileJpeg`
+profile exactly as the dialog shows it (`.profile-preview-page`; its experience areas all open, without the arrow or the box: `flatExperience`), made in the browser by `captureProfileJpeg`
 (`lib/profileImage.ts`): up to three tries, the pixel ratio fitted to one canvas (iOS's 16.7 MP), a picture that cannot
 be read drawn grey, the last try without pictures or web fonts; none working = no image. Then the document ticket and
 the bucket (`stageDocument`), then `applyForJob`. **A busy api (503 + Retry-After, its load shedding) is retried** after
