@@ -6503,3 +6503,5 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **AI Response**: Cycle `apply-profile-image` opened on `aidlc/apply-profile-image` (from `aidlc/worker-terms` `c229785`). Requirements R1-R5 (D1 no download, D2 the dialog's layout, D3 through the server, multipart), open O1-O3; plan U1 `apply-image` (one capture helper shared with the admin exports, the apply route sends the webhook from the server, the URL into an env variable).
 **User Input (answers, 2026-12-13):** O1 "File upload (Recommended)"; O2 "Keep the current URL"; O3 "Send in background (Recommended)"
 **AI Response:** Recorded as D4-D6; release note: the same webhook gets multipart from the merge, the n8n workflow must read it first. Inception done; U1 next.
+**User Input (2026-12-13):** "Yes start"
+**AI Response:** U1 built on `feat/apply-profile-image` (`a196c07`, pushed): capture helper shared with the admin downloads, multipart Apply, the server sends the webhook in `after()` to `N8N_JOB_APPLY_WEBHOOK_URL`; app quality and build pass. Waiting on the n8n workflow, the Vercel variable and the PR.
