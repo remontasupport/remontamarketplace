@@ -6489,3 +6489,9 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 
 **User Input (2026-12-08):** "the effective date of Terms was September 28, 2026. You can push these to the production but can you save an aidlc for this? I WANT to tackle this by tomorrow"
 **AI Response:** Effective date set; `feat/web-terms-page` committed (`3ed7e54`) and pushed for a PR (the user merges). Cycle `worker-terms` reopened on `aidlc/worker-terms` (from `1ecf16d`): requirements revised with D1-D4 (text on the website, effective 2026-09-28), open O2, O4, O5 (Code of Conduct acknowledgment); plan U1 `terms-api`, U2 `terms-app`, U3 `terms-required` (with follow-up 49). Resume 2026-12-09.
+
+## 2026-12-13: cycle worker-terms closed
+**User Input**: "start new ai-dlc"
+**AI Response**: worker-terms was still open (its prerequisite, the /terms page, merged as #183 `e618851`); asked whether to resume, park or close it.
+**User Input (answer)**: "Close it, start new"
+**AI Response**: Closed without code: drafts moved to `archive/worker-terms/inception/`, README written, follow-up 54 (the in-app acceptance) added, state set to between cycles. Asked for the new cycle's topic.

@@ -3,8 +3,8 @@
 ## Project Information
 - **Project**: Remonta marketplace monorepo (`apps/app`, `apps/web`, `apps/api`, `packages/*`, `infra/`)
 - **Project Type**: Brownfield
-- **Current Cycle**: `worker-terms` (opened 2026-12-08, record branch `aidlc/worker-terms`): platform Terms of Use for workers.
-- **Current Stage**: INCEPTION, requirements draft (`inception/requirements/requirements.md`): D1-D4 decided, O2, O4, O5 open; plan draft `inception/plans/execution-plan.md`. Resume 2026-12-09. Prerequisite `feat/web-terms-page` (`3ed7e54`, the /terms and /code-of-conduct pages) pushed, PR to merge.
+- **Current Cycle**: none. `worker-terms` closed 2026-12-13 without code (`aidlc-docs/archive/worker-terms/`; follow-up 54).
+- **Current Stage**: between cycles; a new cycle is being opened (2026-12-13).
 
 ## Previous cycles (archived, read-only)
 
@@ -28,6 +28,7 @@
 | Drop the legacy location columns (search-locations U7) | `aidlc-docs/archive/drop-legacy-location-columns/` | Closed 2026-11-10; #160 live (migration `20261110120000_drop_worker_profiles_legacy_location`, api prod `00031-9h4` = `1e4d74e`); n8n "Query workers" moved to worker_locations first; backup Neon branch `backup-before-u7-2026-11-10` |
 | Document history (U1 `history-api`, U2 `history-app`) | `aidlc-docs/archive/document-history/` | Closed 2026-11-11; #162-#163 live (api prod image `e73524c`, previous `1e4d74e`; app `main` `3cb3206`); #164 (client dashboard relationship field) outside the goal, app/web `main` `1f8d27f` |
 | Sign-up ABN and agreement (U1 `agreement-api`, U2 `agreement-app`; + worker rates, admin dashboard, auth fixes) | `aidlc-docs/archive/signup-abn-agreement/` | Closed 2026-11-20; #165-#172 live (api prod image `626dd09`, previous `bbeec8e`; app/web `main` `dfa4b49`); U3 not built (follow-up 49) |
+| Worker terms (inception only) | `aidlc-docs/archive/worker-terms/` | Closed 2026-12-13, not built; the /terms and /code-of-conduct pages live outside it (#183, `e618851`); the in-app acceptance is follow-up 54 |
 
 `aidlc-docs/audit.md` is the single append-only audit trail across cycles; never rewrite it.
 
@@ -206,6 +207,8 @@
 52. **Admin change-password page**: admins have none (`/v1/account/password` refuses ADMIN); Forgot password is the way today.
 53. **Restore for LOCKED / PENDING_VERIFICATION** accounts: only the Edit Profile page offered it; the button moved to the
     dashboard cards (ACTIVE only) and Suspended accounts lists SUSPENDED only.
+54. **Workers accept the Terms & Conditions in the app** (worker-terms, closed unbuilt 2026-12-13): version constant, sign-up
+    tick box, acceptance rows, dashboard dialog, admin view; open O2, O4, O5. Drafts in `archive/worker-terms/inception/`.
 
 ## Workspace State
 - **Existing Code**: Yes
