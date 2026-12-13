@@ -21,6 +21,8 @@ interface WorkerProfileViewProps {
   rates?: RatesView | null;
   isAdminView?: boolean;
   isPublicView?: boolean;
+  /** apply-profile-image: every experience area open, without the arrow or the box (the Apply dialog and its image). */
+  flatExperience?: boolean;
   isEditMode?: boolean;
   editableState?: EditableProfileState;
   onUpdateField?: (field: StringField, value: string) => void;
@@ -45,6 +47,7 @@ export default function WorkerProfileView({
   rates = null,
   isAdminView = false,
   isPublicView = false,
+  flatExperience = false,
   isEditMode = false,
   editableState,
   onUpdateField,
@@ -340,25 +343,27 @@ export default function WorkerProfileView({
                   }
 
                   return (
-                    <div key={categoryId} className="border border-gray-200 rounded-lg overflow-hidden" style={{ width: '100%', maxWidth: '100%' }}>
+                    <div key={categoryId} className={flatExperience ? "" : "border border-gray-200 rounded-lg overflow-hidden"} style={{ width: '100%', maxWidth: '100%' }}>
                       {/* Category Header */}
                       <div
-                        className="flex items-center justify-between cursor-pointer p-4"
-                        onClick={() => toggleServiceExpansion(categoryId)}
+                        className={flatExperience ? "pb-2" : "flex items-center justify-between cursor-pointer p-4"}
+                        onClick={flatExperience ? undefined : () => toggleServiceExpansion(categoryId)}
                       >
                         <h4 className="text-base font-poppins font-semibold text-gray-900">
                           {categoryName}
                         </h4>
-                        <ChevronUp
-                          className={`w-5 h-5 text-gray-600 transition-transform flex-shrink-0 ${
-                            expandedServices[categoryId] ? 'rotate-180' : ''
-                          }`}
-                        />
+                        {!flatExperience && (
+                          <ChevronUp
+                            className={`w-5 h-5 text-gray-600 transition-transform flex-shrink-0 ${
+                              expandedServices[categoryId] ? 'rotate-180' : ''
+                            }`}
+                          />
+                        )}
                       </div>
 
                       {/* Expanded Content */}
-                      {expandedServices[categoryId] && (
-                        <div className="px-4 pb-4 border-t border-gray-200 pt-4" style={{ maxWidth: '100%' }}>
+                      {(flatExperience || expandedServices[categoryId]) && (
+                        <div className={flatExperience ? "pb-2" : "px-4 pb-4 border-t border-gray-200 pt-4"} style={{ maxWidth: '100%' }}>
                           <div className="flex items-center gap-2 mb-3">
                             <Users className="w-5 h-5 text-gray-600" />
                             <h5 className="text-base font-poppins font-semibold text-gray-700">

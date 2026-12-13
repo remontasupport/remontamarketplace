@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { FastifyBaseLogger } from 'fastify'
 import { applicationImageCutoff, applicationImageRetentionJob } from '../../src/modules/worker/application-image-retention.job'
 import { JOB_APPLICATION_SUBMITTED } from '../../src/modules/worker/domain/events'
-import { jobApplyFieldsOf, jobApplyWebhookHandler, type WebhookApplication } from '../../src/modules/worker/outbox/job-apply-webhook'
+import { imageFileNameOf, jobApplyFieldsOf, jobApplyWebhookHandler, type WebhookApplication } from '../../src/modules/worker/outbox/job-apply-webhook'
 import type { PhotoStore } from '../../src/modules/registration/adapters/photo-store'
 import { PermanentFailure } from '../../src/platform/errors'
 import type { HttpResult, SafeHttpClient } from '../../src/platform/http/safe-http-client'
@@ -27,6 +27,17 @@ describe('jobApplyFieldsOf', () => {
       eventId: 'ev_1',
       event: JOB_APPLICATION_SUBMITTED,
     })
+  })
+})
+
+describe('imageFileNameOf', () => {
+  it("is the worker's name, cleaned; profile.jpeg when nothing is left", () => {
+    expect(imageFileNameOf('Sam Ng')).toBe('Sam Ng.jpeg')
+    expect(imageFileNameOf("  Zoë  O'Brien-Smith ")).toBe("Zoë O'Brien-Smith.jpeg")
+    expect(imageFileNameOf('a/b\\c:"d"\r\n')).toBe('abcd.jpeg')
+    expect(imageFileNameOf('..')).toBe('profile.jpeg')
+    expect(imageFileNameOf('')).toBe('profile.jpeg')
+    expect(imageFileNameOf('x'.repeat(300))).toBe(`${'x'.repeat(100)}.jpeg`)
   })
 })
 
@@ -57,7 +68,7 @@ describe('jobApplyWebhookHandler', () => {
     expect(form.get('eventId')).toBe('ev_1')
     const file = form.get('profileImage') as File
     expect(file.type).toBe('image/jpeg')
-    expect(file.name).toBe('profile.jpeg')
+    expect(file.name).toBe('Sam Ng.jpeg')
     expect(Buffer.from(await file.arrayBuffer())).toEqual(JPEG)
   })
 
