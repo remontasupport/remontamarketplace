@@ -215,9 +215,21 @@ while n8n is down for less than about an hour.
 than 90 days ago and clears the key; the rows stay. `APPLICATION_IMAGE_RETENTION=report` (the first release) only
 counts them; `apply` deletes.
 
+**The dashboard's Apply (U2):** `components/dashboard/ApplyModal.tsx` -> `features/worker/apply.ts`. The image is the
+profile exactly as the dialog shows it (`.profile-preview-page`), made in the browser by `captureProfileJpeg`
+(`lib/profileImage.ts`): up to three tries, the pixel ratio fitted to one canvas (iOS's 16.7 MP), a picture that cannot
+be read drawn grey, the last try without pictures or web fonts; none working = no image. Then the document ticket and
+the bucket (`stageDocument`), then `applyForJob`. **A busy api (503 + Retry-After, its load shedding) is retried** after
+that wait plus 0-2 s, the ticket for up to 20 s (then the application goes without the image), the application for up
+to 75 s, with "Applying..." on screen; a refusal (404, 409, 429, 403, 401) is never retried and shown in words. The
+Next route `/api/worker/jobs/apply` keeps only the withdraw (`PATCH`); the browser no longer calls n8n.
+
 **Load test (R10):** `apps/api/scripts/load-apply.ts` sends N applications at once to staging (default 1,000 over 200
-workers and 5 throw-away jobs), waits for the outbox to drain and cleans up; set `RATE_LIMIT_EXEMPT_IPS` on staging to
-the runner's address first. Its thresholds: every apply 201, no 429/5xx, p95 under 3 s, the outbox drained, nothing DEAD.
+workers and 5 throw-away jobs), each retrying a 503 as the dialog does (up to `--give-up-seconds`, 90), waits for the
+outbox to drain and cleans up; set `RATE_LIMIT_EXEMPT_IPS` on staging to the runner's address first. Its thresholds:
+every application saved, no 429, none still refused after its retries, the last saved within 90 s, the outbox drained,
+nothing DEAD. Staging (one instance), 2026-12-13: without retries 117/1,000 saved (883 shed); with them 1,000/1,000, the
+last at 24.5 s, the outbox drained in 99 s.
 
 ## 3. Caching
 

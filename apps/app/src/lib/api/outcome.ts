@@ -7,13 +7,14 @@ export type ApiOutcome<T> =
   | { kind: 'unauthenticated' }
   | { kind: 'forbidden' }
   | { kind: 'rateLimited'; retryAfterSeconds: number }
-  | { kind: 'unavailable' }
+  /** 503 (busy, shedding) or no answer; `retryAfterSeconds` when the api said how long to wait. */
+  | { kind: 'unavailable'; retryAfterSeconds?: number }
   | { kind: 'failed'; status: number; requestId?: string; fields?: Record<string, string[]> }
 
 export function failure<T>(status: number, body: ErrorResponse | null, retryAfterSeconds?: number): ApiOutcome<T> {
   if (status === 401) return { kind: 'unauthenticated' }
   if (status === 403) return { kind: 'forbidden' }
   if (status === 429) return { kind: 'rateLimited', retryAfterSeconds: retryAfterSeconds ?? 5 }
-  if (status === 503) return { kind: 'unavailable' }
+  if (status === 503) return retryAfterSeconds === undefined ? { kind: 'unavailable' } : { kind: 'unavailable', retryAfterSeconds }
   return { kind: 'failed', status, requestId: body?.error.requestId, fields: body?.error.fields }
 }
