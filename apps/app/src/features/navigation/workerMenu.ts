@@ -22,8 +22,6 @@ export interface MenuLink {
   label: string;
   href: string;
   done?: boolean;
-  /** A sub-group's links (Personal Information, Professional Information, Additional Information); its own href is its first link. */
-  children?: MenuLink[];
 }
 
 /** R8.1: D11's order, with Edit Services and My Services merged into one Services group (user, 2026-10-12), Mandatory and Trainings into Compliance (2026-10-13). */
@@ -44,19 +42,11 @@ export const sectionHref = (slug: string) => `${PROFILE_BASE}/${slug}`;
 const filled = (a: readonly unknown[] | undefined | null) => !!a && a.length > 0;
 const info = (p: Profile) => p.sections.additionalInfo;
 
-/** My Profile's sub-groups (user, 2026-10-12): the personal sections, the work sections, and the additional-details sections. */
-export const PROFILE_GROUPS = {
-  "personal-information": "Personal Information",
-  "professional-information": "Professional Information",
-  "additional-information": "Additional Information",
-} as const;
-export type ProfileGroup = keyof typeof PROFILE_GROUPS;
-
 /**
  * R8.2 as rearranged by the user (2026-10-12): My Profile's sections in order, each with its done state from the
- * read. Name to Language sit in the Personal Information sub-group; Experience to Preferred Hours and Vehicle Access in
- * Professional Information (date of birth, gender and vehicle access: a page and a write each); the
- * additional-details sections in Additional Information. The photo, preferred hours and bank account keep a place (user choice).
+ * read, listed directly under My Profile (user, 2026-12-13: no Personal, Professional or Additional Information
+ * sub-groups). Date of birth, gender and vehicle access: a page and a write each. The photo, preferred hours and bank
+ * account keep a place (user choice).
  */
 /**
  * A step whose answers must be saved before "Next" moves on (2026-11-19: About you and Fun fact could be left blank).
@@ -73,51 +63,38 @@ export function requiredMet(step: { done: (p: Profile) => boolean; requiredBefor
   return !step.requiredBeforeNext || (step.requiredBeforeNext.ok ?? step.done)(p);
 }
 
-export const EDIT_PROFILE_CHILDREN: readonly { slug: string; label: string; done: (p: Profile) => boolean; group?: ProfileGroup; requiredBeforeNext?: RequiredBeforeNext }[] = [
-  { slug: "name", label: "Name", group: "personal-information", done: (p) => !!p.names.firstName && !!p.names.lastName },
-  { slug: "photo", label: "Profile Photo", group: "personal-information", done: (p) => !!p.photos.main },
+export const EDIT_PROFILE_CHILDREN: readonly { slug: string; label: string; done: (p: Profile) => boolean; requiredBeforeNext?: RequiredBeforeNext }[] = [
+  { slug: "name", label: "Name", done: (p) => !!p.names.firstName && !!p.names.lastName },
+  { slug: "photo", label: "Profile Photo", done: (p) => !!p.photos.main },
   {
     slug: "bio",
     label: "Bio",
-    group: "personal-information",
     done: (p) => (p.bio?.trim().length ?? 0) >= 50,
     requiredBeforeNext: {
       ok: (p) => !!p.bio?.trim() && (info(p)?.funFact?.trim().length ?? 0) >= 50,
       message: "Please fill in About you and your Fun fact (50 characters or more) before continuing.",
     },
   },
-  { slug: "address", label: "Address", group: "personal-information", done: (p) => !!p.homeAddress },
-  { slug: "date-of-birth", label: "Date of Birth", group: "personal-information", done: (p) => !!p.personalInfo.dateOfBirth, requiredBeforeNext: { message: "Please enter your date of birth before continuing." } },
-  { slug: "gender", label: "Gender", group: "personal-information", done: (p) => !!p.personalInfo.gender, requiredBeforeNext: { message: "Please choose your gender before continuing." } },
-  { slug: "languages", label: "Language", group: "personal-information", done: (p) => filled(info(p)?.languages), requiredBeforeNext: { message: "Please choose at least one language before continuing." } },
-  { slug: "experience", group: "professional-information", label: "Experience", done: (p) => filled(p.sections.experience) },
-  { slug: "work-history", group: "professional-information", label: "Work History", done: (p) => filled(p.sections.jobHistory) },
-  { slug: "education", group: "professional-information", label: "Education", done: (p) => filled(p.sections.education) },
-  { slug: "preferred-hours", group: "professional-information", label: "Preferred Hours", done: (p) => filled(p.sections.availability), requiredBeforeNext: { message: "Please add your preferred hours before continuing." } },
-  { slug: "vehicle", group: "professional-information", label: "Vehicle Access", done: (p) => !!p.personalInfo.hasVehicle, requiredBeforeNext: { message: "Please tell us whether you have access to a vehicle before continuing." } },
-  { slug: "cultural-background", label: "Cultural Background", group: "additional-information", done: (p) => filled(info(p)?.culturalBackground), requiredBeforeNext: { message: "Please choose your cultural background before continuing." } },
-  { slug: "religion", label: "Religion", group: "additional-information", done: (p) => filled(info(p)?.religion), requiredBeforeNext: { message: "Please choose your religion before continuing." } },
-  { slug: "interests", label: "Interests", group: "additional-information", done: (p) => filled(info(p)?.interests), requiredBeforeNext: { message: "Please choose at least one interest before continuing." } },
-  { slug: "about-me", label: "Support & Activities", group: "additional-information", done: (p) => filled(info(p)?.uniqueService), requiredBeforeNext: { message: "Please choose at least one thing you can offer before continuing." } },
-  { slug: "preferences", label: "Preferences", group: "additional-information", done: (p) => filled(info(p)?.workPreferences), requiredBeforeNext: { message: "Please choose who you prefer to work with before continuing." } },
-  { slug: "personality", label: "Personality", group: "additional-information", done: (p) => !!info(p)?.personality, requiredBeforeNext: { message: "Please choose your personality before finishing." } },
+  { slug: "address", label: "Address", done: (p) => !!p.homeAddress },
+  { slug: "date-of-birth", label: "Date of Birth", done: (p) => !!p.personalInfo.dateOfBirth, requiredBeforeNext: { message: "Please enter your date of birth before continuing." } },
+  { slug: "gender", label: "Gender", done: (p) => !!p.personalInfo.gender, requiredBeforeNext: { message: "Please choose your gender before continuing." } },
+  { slug: "languages", label: "Language", done: (p) => filled(info(p)?.languages), requiredBeforeNext: { message: "Please choose at least one language before continuing." } },
+  { slug: "experience", label: "Experience", done: (p) => filled(p.sections.experience) },
+  { slug: "work-history", label: "Work History", done: (p) => filled(p.sections.jobHistory) },
+  { slug: "education", label: "Education", done: (p) => filled(p.sections.education) },
+  { slug: "preferred-hours", label: "Preferred Hours", done: (p) => filled(p.sections.availability), requiredBeforeNext: { message: "Please add your preferred hours before continuing." } },
+  { slug: "vehicle", label: "Vehicle Access", done: (p) => !!p.personalInfo.hasVehicle, requiredBeforeNext: { message: "Please tell us whether you have access to a vehicle before continuing." } },
+  { slug: "cultural-background", label: "Cultural Background", done: (p) => filled(info(p)?.culturalBackground), requiredBeforeNext: { message: "Please choose your cultural background before continuing." } },
+  { slug: "religion", label: "Religion", done: (p) => filled(info(p)?.religion), requiredBeforeNext: { message: "Please choose your religion before continuing." } },
+  { slug: "interests", label: "Interests", done: (p) => filled(info(p)?.interests), requiredBeforeNext: { message: "Please choose at least one interest before continuing." } },
+  { slug: "about-me", label: "Support & Activities", done: (p) => filled(info(p)?.uniqueService), requiredBeforeNext: { message: "Please choose at least one thing you can offer before continuing." } },
+  { slug: "preferences", label: "Preferences", done: (p) => filled(info(p)?.workPreferences), requiredBeforeNext: { message: "Please choose who you prefer to work with before continuing." } },
+  { slug: "personality", label: "Personality", done: (p) => !!info(p)?.personality, requiredBeforeNext: { message: "Please choose your personality before finishing." } },
 ];
 
-/** My Profile's links: a group's sections fold into one entry with `children` (done when all of them are). */
+/** My Profile's links, one per section, in order. */
 export function editProfileChildren(profile: Profile | undefined): MenuLink[] {
-  const out: MenuLink[] = [];
-  for (const c of EDIT_PROFILE_CHILDREN) {
-    const link: MenuLink = { id: c.slug, label: c.label, href: sectionHref(c.slug), done: profile ? c.done(profile) : undefined };
-    if (!c.group) {
-      out.push(link);
-      continue;
-    }
-    let g = out.find((l) => l.id === c.group);
-    if (!g) out.push((g = { id: c.group, label: PROFILE_GROUPS[c.group], href: link.href, children: [] }));
-    g.children!.push(link);
-    g.done = profile ? g.children!.every((x) => x.done) : undefined;
-  }
-  return out;
+  return EDIT_PROFILE_CHILDREN.map((c) => ({ id: c.slug, label: c.label, href: sectionHref(c.slug), done: profile ? c.done(profile) : undefined }));
 }
 
 /** R8.3: the percent while below 80 (My Profile), and the reminder dot while the worker has no service area (Q10; on Services). */

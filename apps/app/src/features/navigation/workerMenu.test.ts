@@ -50,22 +50,18 @@ describe("WORKER_MENU", () => {
     expect(WORKER_MENU.every((m) => !!m.href !== !!m.children)).toBe(true);
   });
 
-  it("R8.2 as rearranged (2026-10-12): My Profile's order, the two sub-groups, each a profile page", () => {
+  it("R8.2 as rearranged (2026-10-12): My Profile's pages in order, listed directly (no sub-groups, 2026-12-13), each a profile page", () => {
     const links = editProfileChildren(base);
     expect(links.map((l) => l.label)).toEqual([
-      "Personal Information", "Professional Information", "Additional Information",
+      "Name", "Profile Photo", "Bio", "Address", "Date of Birth", "Gender", "Language",
+      "Experience", "Work History", "Education", "Preferred Hours", "Vehicle Access",
+      "Cultural Background", "Religion", "Interests", "Support & Activities", "Preferences", "Personality",
     ]); // the bank account is a tab of the Account page since 2026-10-13
-    const personal = links.find((l) => l.id === "personal-information")!;
-    expect(personal.children!.map((l) => l.label)).toEqual(["Name", "Profile Photo", "Bio", "Address", "Date of Birth", "Gender", "Language"]);
-    const work = links.find((l) => l.id === "professional-information")!;
-    expect(work.children!.map((l) => l.label)).toEqual(["Experience", "Work History", "Education", "Preferred Hours", "Vehicle Access"]);
-    expect(personal.href).toBe("/dashboard/worker/profile/name");
-    const group = links.find((l) => l.id === "additional-information")!;
-    expect(group.children!.map((l) => l.label)).toEqual(["Cultural Background", "Religion", "Interests", "Support & Activities", "Preferences", "Personality"]);
-    expect(group.done).toBe(false);
+    expect(links.some((l) => "children" in l)).toBe(false);
+    expect(links[0]!.href).toBe("/dashboard/worker/profile/name");
     expect(pageExists("/dashboard/worker/profile/[section]")).toBe(true);
     expect(pageExists("/dashboard/worker/profile")).toBe(true);
-    for (const l of links.flatMap((x) => x.children ?? [x])) expect(isProfilePage(profileSlug(l.href) ?? ""), l.href).toBe(true);
+    for (const l of links) expect(isProfilePage(profileSlug(l.href) ?? ""), l.href).toBe(true);
     expect(isProfilePage("nope")).toBe(false);
     expect(isProfilePage("personal-info")).toBe(false);
     expect(isProfilePage("fun-fact")).toBe(true); // no menu item: the Bio page shows it (user, 2026-10-13)
@@ -73,7 +69,7 @@ describe("WORKER_MENU", () => {
   });
 
   it("done states follow the read", () => {
-    const done = (p: Profile) => Object.fromEntries(editProfileChildren(p).flatMap((l) => l.children ?? [l]).map((l) => [l.id, l.done]));
+    const done = (p: Profile) => Object.fromEntries(editProfileChildren(p).map((l) => [l.id, l.done]));
     expect(done(base)).toMatchObject({ name: true, photo: false, bio: false, address: false });
     const filled = { ...base, bio: "x".repeat(50), photos: { main: "https://x.test/a.jpg" } };
     expect(done(filled)).toMatchObject({ photo: true, bio: true });
@@ -98,7 +94,6 @@ describe("WORKER_MENU", () => {
     const nursing = { id: "nursing", label: "Nursing", href: "/dashboard/worker/services/setup?step=nursing" };
     const cleaning = { id: "cleaning", label: "Cleaning", href: "/dashboard/worker/services/setup?step=cleaning" };
     expect(servicesChildren([nursing, cleaning]).map((l) => l.label)).toEqual(["Nursing", "Cleaning", "Rates", "Service Area"]);
-    expect(servicesChildren([nursing]).some((l) => l.children)).toBe(false);
     expect(servicesChildren([]).map((l) => l.label)).toEqual(["+ Add services", "Rates", "Service Area"]); // none chosen yet: the way to choose
     expect(EDIT_SERVICES_LINK.href).toBe("/dashboard/worker/account?tab=services");
     expect(pageExists("/dashboard/worker/account")).toBe(true);
