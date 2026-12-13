@@ -33,6 +33,8 @@ Apply dialog is created and sent to the n8n webhook with the application. Nothin
 | D4 (O1) | How n8n receives the image | A file (multipart), binary `profileImage` (2026-12-13) |
 | D5 (O2) | A new webhook URL? | **No: keep the current URL**, moved into `N8N_JOB_APPLY_WEBHOOK_URL` (2026-12-13). It stays readable in old copies of the page's code; noted, not acted on |
 | D6 (O3) | Wait for n8n before "Application Sent!"? | No: send in the background (`after()`), failures logged (2026-12-13) |
+| D7 | The image must always be made: a server-drawn fallback? | **Browser only** (2026-12-13): a ladder of browser attempts (pixel ratio fitted under the iOS canvas limit, then the photo replaced by initials, then system fonts); if every attempt fails the application goes without an image |
+| D8 | Thousands of applications at once | **Move the apply to `apps/api` and its outbox** (2026-12-13): application + outbox event in one transaction; the image straight to the private bucket by ticket; the dispatcher delivers to n8n at a steady pace with retries (2-32 min, then DEAD + alert); a per-worker limit |
 
 ## Functional requirements (proposed)
 
@@ -64,3 +66,32 @@ None (O1-O3 answered as D4-D6, 2026-12-13).
 **Release note (D5):** the same webhook receives multipart instead of JSON from the moment of the merge, so the live
 n8n workflow must read the fields from a multipart body (strings) and the file from binary `profileImage` before or at
 the merge; the user updates and tests it against the preview first.
+
+## Revision 2026-12-13 (D7, D8): the apply on `apps/api`
+
+The first build (`feat/apply-profile-image` `a196c07`: the Next route sends the webhook in `after()`) is **held, not
+merged**: under a spike n8n (one self-hosted server) would refuse or time out uploads and a failure was only logged, so
+applications would be lost. It is replaced by:
+
+- **R6 Endpoint.** `POST /v1/worker/jobs/{jobId}/applications` in `worker.contract.ts` (worker-only, CAPTCHA none, a
+  per-worker limit, audited): `{ imageUploadId? }`. One transaction: upsert `job_applications` (PENDING; 404 unknown job,
+  410 inactive), store the image key, insert outbox `JobApplicationSubmitted { applicationId }`. Answers in
+  milliseconds whatever n8n is doing. Withdraw (`PATCH`) stays in the app for now.
+- **R7 Image upload.** A ticket for the JPEG (the worker document ticket machinery: signed POST straight to the private
+  bucket, `image/jpeg`, at most 4 MB), so the bytes pass through neither Vercel nor the api.
+- **R8 Delivery.** Outbox handler `JobApplicationSubmitted`: reads the application, worker and job at send time, fetches
+  the image from the bucket and posts multipart to `N8N_JOB_APPLY_WEBHOOK_URL` (Secret Manager, per stage; staging off
+  or a test URL) through `postWebhook`; a 4xx is permanent, 5xx/timeouts retry. Pace: the dispatcher's batches (20 per
+  2 s poll per instance, 1-4 instances): about 1,000 applications reach n8n in a few minutes instead of at once.
+- **R9 Browser ladder (D7).** `captureProfileJpeg` tries: ratio fitted to the iOS canvas area limit; then the photo
+  replaced by a placeholder; then fonts skipped. Each failure is logged; none blocks the apply.
+- **R10 Proof.** A k6 run of 1,000 concurrent applies against staging (the endpoint's p95, no 5xx except the limit's
+  429, every event DONE or retrying, nothing DEAD with n8n up); recorded in the construction notes.
+- Additive migration only (a nullable image key on `job_applications`), as n8n reads the production database.
+
+### Open (to the user)
+
+| # | Question | Proposed |
+|---|---|---|
+| O6 | Keep the application images in the bucket after n8n has them? | 90 days, then a scheduled job deletes them (report mode first, as `document-version-retention`) |
+| O7 | Per-worker limit on applies | 30 per hour (a real worker applies to a handful; protects against a script) |

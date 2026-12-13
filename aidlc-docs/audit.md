@@ -6505,3 +6505,7 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **AI Response:** Recorded as D4-D6; release note: the same webhook gets multipart from the merge, the n8n workflow must read it first. Inception done; U1 next.
 **User Input (2026-12-13):** "Yes start"
 **AI Response:** U1 built on `feat/apply-profile-image` (`a196c07`, pushed): capture helper shared with the admin downloads, multipart Apply, the server sends the webhook in `after()` to `N8N_JOB_APPLY_WEBHOOK_URL`; app quality and build pass. Waiting on the n8n workflow, the Vercel variable and the PR.
+**User Input (2026-12-13):** "Can you make sure the image will always build even if it fails? how can we handle that? also make sure the api can handle if thousand of application is being sent at the same time"
+**AI Response:** Browser capture failure causes (iOS canvas area limit on long profiles, photo load, fonts, browser crash) and fixes; only a server-drawn fallback guarantees an image. At scale the weak point is the self-hosted n8n and the logged-only failure of `a196c07`; proposed the apply on `apps/api` with the outbox (transaction, bucket ticket, paced retries, per-worker limit, a 1,000-apply k6 run).
+**User Input (answers):** fallback "Browser only"; scale "Move to the api (Recommended)"
+**AI Response:** D7, D8 recorded; `a196c07` held; plan revised to U1 `apply-api`, U2 `apply-app`; O6 (image retention), O7 (per-worker limit) open.
