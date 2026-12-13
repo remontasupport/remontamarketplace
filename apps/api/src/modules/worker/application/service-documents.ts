@@ -28,9 +28,9 @@ export const DOCUMENT_UPLOAD_INCOMPLETE = 'Your document upload did not finish. 
 export const DOCUMENT_TOO_LARGE = 'Your document is too large. Please choose a file under 50 MB.'
 export const DOCUMENT_NOT_ACCEPTED = 'Please upload a PDF, or a photo (JPEG, PNG, WebP or HEIC).'
 
-/** Where a confirmed document lives: the worker's own folder, named by the upload id. */
-export function documentKey(profileId: string, uploadId: string, type: DocumentType): string {
-  return `${DOCUMENTS_PREFIX}${profileId}/${uploadId}.${documentExtensionOf(type)}`
+/** Where a confirmed document lives: the worker's own folder (under `prefix`), named by the upload id. */
+export function documentKey(profileId: string, uploadId: string, type: DocumentType, prefix = DOCUMENTS_PREFIX): string {
+  return `${prefix}${profileId}/${uploadId}.${documentExtensionOf(type)}`
 }
 
 /** A key the api wrote for this profile, and nothing else (never a path that walks out of the folder). */
@@ -61,6 +61,8 @@ export interface StageRules {
   field: string
   tooLarge: string
   notAccepted: string
+  /** The folder the confirmed file goes to; `documents/` when absent (the job application image: `applications/`). */
+  prefix?: string
 }
 export const WORKER_DOCUMENT_RULES: StageRules = { maxBytes: DOCUMENT_MAX_BYTES, field: 'file', tooLarge: DOCUMENT_TOO_LARGE, notAccepted: DOCUMENT_NOT_ACCEPTED }
 
@@ -135,7 +137,7 @@ export async function stageDocument(bucket: PhotoStore, uploadId: string, profil
     if (found.info.sizeBytes > rules.maxBytes) await reject('too-large', 413, rules.tooLarge)
     const detected = detectDocumentType(found.head)
     if (!detected || !matchesDeclared(detected, found.info.contentType) || (rules.only && !rules.only.includes(detected))) await reject(detected ? 'wrong-type' : 'not-document', 415, rules.notAccepted)
-    const key = documentKey(profileId, uploadId, detected!)
+    const key = documentKey(profileId, uploadId, detected!, rules.prefix)
     await bucket.copy(staging, key)
     await bucket.delete(staging).catch((err: unknown) => log.warn({ uploadId, err: err instanceof Error ? err.message : String(err) }, 'service-document staging delete failed'))
     return { key, type: detected!, sizeBytes: found.info.sizeBytes }

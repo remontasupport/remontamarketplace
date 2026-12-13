@@ -60,7 +60,7 @@ const yearsAgo = (n: number) => {
 describe('the entries (E2)', () => {
   it('declares the 18 U2 writes (personal info is three since 2026-10-14) beside the read, every write with an audit action, a body limit and both rate limits', () => {
     const names = Object.keys(workerContract.entries)
-    expect(names).toHaveLength(52) // worker-rates getRates, putRates (2026-11-20); makeMainPhoto removed, the additional-info entry split in nine, deleteExperience, deleteJobHistoryEntry and deleteEducationEntry added (2026-10-14); U3a putServices, putServiceRegistration; U3b four document entries; U4a four more; U4d signContract; onboarding-tour getTour, putTourSeen, getCompletion; worker-tools getServiceTools, putServiceTools; worker-activation getActivation; the extra photos (2026-10-23) getPhotos, addAdditionalPhoto, removeAdditionalPhoto; makeAdditionalMain
+    expect(names).toHaveLength(53) // apply-profile-image applyForJob (2026-12-13); worker-rates getRates, putRates (2026-11-20); makeMainPhoto removed, the additional-info entry split in nine, deleteExperience, deleteJobHistoryEntry and deleteEducationEntry added (2026-10-14); U3a putServices, putServiceRegistration; U3b four document entries; U4a four more; U4d signContract; onboarding-tour getTour, putTourSeen, getCompletion; worker-tools getServiceTools, putServiceTools; worker-activation getActivation; the extra photos (2026-10-23) getPhotos, addAdditionalPhoto, removeAdditionalPhoto; makeAdditionalMain
     expect(workerContract.entries.deleteEducationEntry).toMatchObject({ method: 'DELETE', path: '/v1/worker/education/:entryId' })
     expect(workerContract.entries.deleteEducationEntry.pathParams.safeParse({ entryId: 'cm12abc_9-Z' }).success).toBe(true)
     expect(workerContract.entries.deleteEducationEntry.pathParams.safeParse({ entryId: '../x' }).success).toBe(false)
@@ -74,7 +74,7 @@ describe('the entries (E2)', () => {
     expect(names).not.toContain('makeMainPhoto')
     for (const [name, e] of Object.entries(workerContract.entries)) {
       if (e.method === 'GET') continue
-      expect(e.meta.audit, name).toBe('PROFILE_UPDATE')
+      expect(e.meta.audit, name).toBe(name === 'applyForJob' ? 'JOB_APPLICATION' : 'PROFILE_UPDATE')
       expect(e.meta.rateLimit.map((r) => r.per).sort(), name).toEqual(['ip', 'user'])
       expect(e.meta.maxBodyKb, name).toBeLessThanOrEqual(16)
       expect((e.meta as { privateCacheSeconds?: number }).privateCacheSeconds, name).toBeUndefined()
@@ -380,5 +380,22 @@ describe('U4a compliance documents', () => {
     ok(citizenshipSchema, { isCitizen: true })
     bad(citizenshipSchema, { isCitizen: 'yes' }, 'isCitizen')
     bad(citizenshipSchema, { isCitizen: true, documentType: 'police-check' })
+  })
+})
+
+describe('applyForJob (apply-profile-image U1)', () => {
+  const e = workerContract.entries.applyForJob
+  it('is a worker write audited as JOB_APPLICATION, 30 per hour per worker', () => {
+    expect(e).toMatchObject({ method: 'POST', path: '/v1/worker/jobs/:jobId/applications' })
+    expect(e.meta.rateLimit).toContainEqual({ per: 'user', limit: 30, window: '1h' })
+    expect(e.meta.access).toEqual({ roles: ['WORKER'] })
+  })
+  it('takes an optional upload id and nothing else; a job id is a plain id', () => {
+    expect(e.body.schema.safeParse({}).success).toBe(true)
+    expect(e.body.schema.safeParse({ imageUploadId: '7d1c1f0e-1111-4c1c-9c1c-1c1c1c1c1c1c' }).success).toBe(true)
+    expect(e.body.schema.safeParse({ imageUploadId: 'x' }).success).toBe(false)
+    expect(e.body.schema.safeParse({ jobId: 'j' }).success).toBe(false)
+    expect(e.pathParams.safeParse({ jobId: 'cmabc123_-' }).success).toBe(true)
+    expect(e.pathParams.safeParse({ jobId: '../x' }).success).toBe(false)
   })
 })

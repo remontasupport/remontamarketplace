@@ -17,6 +17,7 @@ import { searchContract } from './search.contract'
 import { workerContract } from './worker.contract'
 
 export * from './define'
+export * from './job-applications'
 export * from './account.contract'
 export * from './auth'
 export * from './canonical'

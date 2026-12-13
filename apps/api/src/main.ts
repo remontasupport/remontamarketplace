@@ -27,8 +27,10 @@ import { photoUploadedHandler } from './modules/registration/application/photo-p
 import { PHOTO_UPLOADED } from './modules/registration/domain/events'
 import { SERVICE_REQUEST_STATUS_CHANGED } from './modules/admin/domain/events'
 import { serviceRequestWebhookHandler } from './modules/admin/outbox/service-request-webhook'
-import { WORKER_ACCOUNT_DETAILS_CHANGED } from './modules/worker/domain/events'
+import { JOB_APPLICATION_SUBMITTED, WORKER_ACCOUNT_DETAILS_CHANGED } from './modules/worker/domain/events'
 import { accountDetailsWebhookHandler } from './modules/worker/outbox/account-details-webhook'
+import { jobApplyWebhookHandler } from './modules/worker/outbox/job-apply-webhook'
+import { applicationImageRetentionJob } from './modules/worker/application-image-retention.job'
 import { registrationHandlers } from './modules/registration/registration.handlers'
 import { WorkerPoolHasher } from './platform/security/password-hasher'
 import { notificationHandlers } from './modules/notifications/notification.handlers'
@@ -113,6 +115,7 @@ async function main() {
   outboxHandlers.set(PHOTO_UPLOADED, photoUploadedHandler({ db, bucket, blob: blobStore, log, concurrency: config.PHOTO_PROCESS_CONCURRENCY }))
   outboxHandlers.set(SERVICE_REQUEST_STATUS_CHANGED, serviceRequestWebhookHandler({ db, http, url: config.N8N_SERVICE_REQUEST_WEBHOOK_URL, log }))
   outboxHandlers.set(WORKER_ACCOUNT_DETAILS_CHANGED, accountDetailsWebhookHandler({ db, http, url: config.N8N_WORKER_PROFILE_WEBHOOK_URL, log }))
+  outboxHandlers.set(JOB_APPLICATION_SUBMITTED, jobApplyWebhookHandler({ db, http, url: config.N8N_JOB_APPLY_WEBHOOK_URL, bucket, log, concurrency: config.JOB_APPLY_WEBHOOK_CONCURRENCY }))
   const dispatcher = new OutboxDispatcher(db, outboxHandlers, log)
   dispatcher.start(config.OUTBOX_POLL_MS)
   const jobs: Job[] = [
@@ -123,6 +126,8 @@ async function main() {
     outboxRetentionJob(db),
     // document-history U1 (R5): seven years, then the version and its file; `report` counts only.
     documentVersionRetentionJob({ db, stores: { bucket, blob: blobStore }, log, mode: config.DOCUMENT_VERSION_RETENTION }),
+    // apply-profile-image U1 (D9): the application images after 90 days; `report` counts only.
+    applicationImageRetentionJob({ db, bucket, log, mode: config.APPLICATION_IMAGE_RETENTION }),
     {
       name: 'rate-limit-purge',
       everyMs: 10 * 60_000,
