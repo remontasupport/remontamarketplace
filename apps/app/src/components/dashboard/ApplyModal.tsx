@@ -255,7 +255,7 @@ function ApplyModalContent({ jobTitle, jobId, jobService, onClose, onApplied, in
                   additionalInfo={additionalInfo}
                   isAdminView={false}
                   isPublicView={true}
-                  flatExperience
+                  allOpen
                 />
               </div>
             )}

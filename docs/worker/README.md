@@ -216,7 +216,7 @@ than 90 days ago and clears the key; the rows stay. `APPLICATION_IMAGE_RETENTION
 counts them; `apply` deletes.
 
 **The dashboard's Apply (U2):** `components/dashboard/ApplyModal.tsx` -> `features/worker/apply.ts`. The image is the
-profile exactly as the dialog shows it (`.profile-preview-page`; its experience areas all open, without the arrow or the box: `flatExperience`) in its desktop layout, 720 px wide on every device (a phone's narrow one-column layout is turned off by the class `profile-preview-desktop` during the capture, 2026-12-14), made in the browser by `captureProfileJpeg`
+profile exactly as the dialog shows it (`.profile-preview-page`; everything shown, nothing to open: its experience areas all open, without the arrow or the box, and every unique service, without "Show more": `allOpen`) in its desktop layout, 720 px wide on every device (a phone's narrow one-column layout is turned off by the class `profile-preview-desktop` during the capture, 2026-12-14), made in the browser by `captureProfileJpeg`
 (`lib/profileImage.ts`): up to three tries, the pixel ratio fitted to one canvas (iOS's 16.7 MP), a picture that cannot
 be read drawn grey, the last try without pictures or web fonts; none working = no image. Then the document ticket and
 the bucket (`stageDocument`), then `applyForJob`. **A busy api (503 + Retry-After, its load shedding) is retried** after

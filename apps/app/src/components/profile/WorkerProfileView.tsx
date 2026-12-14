@@ -21,8 +21,8 @@ interface WorkerProfileViewProps {
   rates?: RatesView | null;
   isAdminView?: boolean;
   isPublicView?: boolean;
-  /** apply-profile-image: every experience area open, without the arrow or the box (the Apply dialog and its image). */
-  flatExperience?: boolean;
+  /** apply-profile-image: everything shown, nothing to open: every experience area open, without the arrow or the box, and every unique service, without "Show more" (the Apply dialog and its image). */
+  allOpen?: boolean;
   isEditMode?: boolean;
   editableState?: EditableProfileState;
   onUpdateField?: (field: StringField, value: string) => void;
@@ -47,7 +47,7 @@ export default function WorkerProfileView({
   rates = null,
   isAdminView = false,
   isPublicView = false,
-  flatExperience = false,
+  allOpen = false,
   isEditMode = false,
   editableState,
   onUpdateField,
@@ -343,16 +343,16 @@ export default function WorkerProfileView({
                   }
 
                   return (
-                    <div key={categoryId} className={flatExperience ? "" : "border border-gray-200 rounded-lg overflow-hidden"} style={{ width: '100%', maxWidth: '100%' }}>
+                    <div key={categoryId} className={allOpen ? "" : "border border-gray-200 rounded-lg overflow-hidden"} style={{ width: '100%', maxWidth: '100%' }}>
                       {/* Category Header */}
                       <div
-                        className={flatExperience ? "pb-2" : "flex items-center justify-between cursor-pointer p-4"}
-                        onClick={flatExperience ? undefined : () => toggleServiceExpansion(categoryId)}
+                        className={allOpen ? "pb-2" : "flex items-center justify-between cursor-pointer p-4"}
+                        onClick={allOpen ? undefined : () => toggleServiceExpansion(categoryId)}
                       >
                         <h4 className="text-base font-poppins font-semibold text-gray-900">
                           {categoryName}
                         </h4>
-                        {!flatExperience && (
+                        {!allOpen && (
                           <ChevronUp
                             className={`w-5 h-5 text-gray-600 transition-transform flex-shrink-0 ${
                               expandedServices[categoryId] ? 'rotate-180' : ''
@@ -362,8 +362,8 @@ export default function WorkerProfileView({
                       </div>
 
                       {/* Expanded Content */}
-                      {(flatExperience || expandedServices[categoryId]) && (
-                        <div className={flatExperience ? "pb-2" : "px-4 pb-4 border-t border-gray-200 pt-4"} style={{ maxWidth: '100%' }}>
+                      {(allOpen || expandedServices[categoryId]) && (
+                        <div className={allOpen ? "pb-2" : "px-4 pb-4 border-t border-gray-200 pt-4"} style={{ maxWidth: '100%' }}>
                           <div className="flex items-center gap-2 mb-3">
                             <Users className="w-5 h-5 text-gray-600" />
                             <h5 className="text-base font-poppins font-semibold text-gray-700">
@@ -800,7 +800,7 @@ export default function WorkerProfileView({
               <div className="flex flex-wrap gap-2">
                 {(() => {
                   const items = editableState?.editableUniqueServices ?? (additionalInfo?.uniqueService ?? [])
-                  const displayed = showAllUniqueServices ? items : items.slice(0, 10)
+                  const displayed = allOpen || showAllUniqueServices ? items : items.slice(0, 10)
                   return displayed.map((service: string, index: number) => (
                     <span key={index} className="inline-flex items-center gap-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-full text-base">
                       {service}
@@ -817,7 +817,7 @@ export default function WorkerProfileView({
                   ))
                 })()}
               </div>
-              {(editableState?.editableUniqueServices ?? additionalInfo?.uniqueService ?? []).length > 10 && (
+              {!allOpen && (editableState?.editableUniqueServices ?? additionalInfo?.uniqueService ?? []).length > 10 && (
                 <button
                   type="button"
                   onClick={() => setShowAllUniqueServices(!showAllUniqueServices)}
