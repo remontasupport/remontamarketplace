@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const toJpeg = vi.fn();
 vi.mock("html-to-image", () => ({ toJpeg: (...a: unknown[]) => toJpeg(...a), toPng: vi.fn() }));
 
-const { APPLY_IMAGE_ATTEMPTS, captureElementImage, captureProfileJpeg, dataUrlToBlob, fittedPixelRatio, MAX_CANVAS_PIXELS, profileFileName } = await import("./profileImage");
+const { APPLY_IMAGE_ATTEMPTS, APPLY_IMAGE_WIDTH, captureElementImage, DESKTOP_LAYOUT_CLASS, captureProfileJpeg, dataUrlToBlob, fittedPixelRatio, MAX_CANVAS_PIXELS, profileFileName } = await import("./profileImage");
 
 /** Just enough of an element for the capture (node test environment, no DOM). */
 function fakeElement() {
@@ -95,6 +95,18 @@ describe("captureProfileJpeg: the Apply's tries", () => {
     expect(last.skipFonts).toBe(true);
     expect(last.filter({ tagName: "IMG" })).toBe(false);
     expect(last.filter({ tagName: "DIV" })).toBe(true);
+  });
+
+  it("captures the desktop layout at a fixed width, whatever the device, and puts the element back", async () => {
+    const { element, raw, classes } = fakeElement();
+    toJpeg.mockImplementation(async () => {
+      expect(raw.style.getPropertyValue("width")).toBe(`${APPLY_IMAGE_WIDTH}px`);
+      expect(classes.has(DESKTOP_LAYOUT_CLASS)).toBe(true);
+      return JPEG_URL;
+    });
+    expect(await captureProfileJpeg(element)).not.toBeNull();
+    expect(raw.style.getPropertyValue("width")).toBe("50%");
+    expect(classes.has(DESKTOP_LAYOUT_CLASS)).toBe(false);
   });
 
   it("an empty or non-JPEG answer is not an image", async () => {
