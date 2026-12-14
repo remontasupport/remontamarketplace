@@ -30,7 +30,8 @@ describe("resumeContent", () => {
     expect(c.details).toEqual([
       { label: "Location", value: "Melton West, VIC 3337" },
       { label: "Drive access", value: "Yes" },
-      { label: "Background", value: "Asian, Buddhist" },
+      { label: "Cultural background", value: "Asian" },
+      { label: "Religion", value: "Buddhist" },
       { label: "Personality", value: "Calm" },
     ]);
     expect(c.languages).toEqual(["English", "Nepali"]);

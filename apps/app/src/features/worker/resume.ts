@@ -103,11 +103,11 @@ const monthYear = (month: string, year: string) => (month && year ? `${month.sli
 /** The resume of a profile preview: only what has something in it (an empty list or text prints nothing). */
 export function resumeContent({ profile, services, additionalInfo: info }: { profile: Profile; services: ReadonlyArray<Service>; additionalInfo: Info }): ResumeContent {
   const place = [profile.city, [profile.state, profile.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
-  const extras = [...info.culturalBackground, ...info.religion];
   const details = [
     place && { label: "Location", value: place },
     profile.hasVehicle && { label: "Drive access", value: profile.hasVehicle },
-    extras.length > 0 && { label: "Background", value: extras.join(", ") },
+    info.culturalBackground.length > 0 && { label: "Cultural background", value: info.culturalBackground.join(", ") },
+    info.religion.length > 0 && { label: "Religion", value: info.religion.join(", ") },
     info.personality && { label: "Personality", value: info.personality },
   ].filter((d): d is { label: string; value: string } => !!d);
 
