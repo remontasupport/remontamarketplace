@@ -49,12 +49,13 @@ export async function captureElementImage(element: HTMLElement, options: Capture
     for (const [el, values] of styles) {
       if (el) for (const [property, value] of Object.entries(values)) setStyle(el, property, value)
     }
-    void element.getBoundingClientRect()
     if (settleMs > 0) await new Promise((resolve) => setTimeout(resolve, settleMs))
+    // Measured with the changes made: the pixel ratio, at most the one asked for, that still fits one canvas.
+    const size = element.getBoundingClientRect()
 
     const { toJpeg, toPng } = await import('html-to-image')
     const render = format === 'png' ? toPng : toJpeg
-    return await render(element, { quality, pixelRatio, backgroundColor: '#ffffff', ...extra })
+    return await render(element, { quality, pixelRatio: fittedPixelRatio(size.width, size.height, pixelRatio), backgroundColor: '#ffffff', ...extra })
   } finally {
     for (const restore of restores.reverse()) restore()
   }
@@ -109,25 +110,25 @@ export const APPLY_IMAGE_ATTEMPTS: ReadonlyArray<{ pixelRatio: number; quality: 
   { pixelRatio: 1, quality: 0.7, render: { imagePlaceholder: PLACEHOLDER_PIXEL, skipFonts: true, filter: (node) => node.tagName !== 'IMG' } },
 ]
 
-/** The Apply image's width in px: the profile's width in the dialog on a desktop (max-w-3xl less its padding). */
-export const APPLY_IMAGE_WIDTH = 720
-
-/** The class that turns off the profile's phone layout (app/styles/profile-preview.css). */
-export const DESKTOP_LAYOUT_CLASS = 'profile-preview-desktop'
+/** The Apply image's width in px: the profile's full width (`.profile-preview-content` max-width), as a resume. */
+export const APPLY_IMAGE_WIDTH = 1200
 
 /**
- * The dashboard Apply's image: the profile in its desktop layout, APPLY_IMAGE_WIDTH wide, whatever the device (a phone
- * otherwise sends its narrow one-column layout), as a JPEG within MAX_PROFILE_IMAGE_BYTES. Each try of
- * APPLY_IMAGE_ATTEMPTS in turn, the pixel ratio fitted to one canvas; null when none works: the application goes
- * without it.
+ * The class of the profile images (app/styles/profile-preview.css): the resume layout, larger type and tighter spacing,
+ * and never the phone layout. The admin downloads use it too.
+ */
+export const IMAGE_LAYOUT_CLASS = 'downloading'
+
+/**
+ * The dashboard Apply's image: the profile as a resume, APPLY_IMAGE_WIDTH wide in the image layout whatever the device,
+ * as a JPEG within MAX_PROFILE_IMAGE_BYTES. Each try of APPLY_IMAGE_ATTEMPTS in turn (captureElementImage fits the pixel
+ * ratio to one canvas); null when none works: the application goes without it.
  */
 export async function captureProfileJpeg(element: HTMLElement): Promise<Blob | null> {
-  // The height on screen: at the capture width it is the same (desktop) or shorter (a phone), so the fit stays safe.
-  const { height } = element.getBoundingClientRect()
-  const layout = { width: APPLY_IMAGE_WIDTH, className: DESKTOP_LAYOUT_CLASS, settleMs: 0 }
-  for (const { pixelRatio, ...attempt } of APPLY_IMAGE_ATTEMPTS) {
+  const layout = { width: APPLY_IMAGE_WIDTH, className: IMAGE_LAYOUT_CLASS, settleMs: 0 }
+  for (const attempt of APPLY_IMAGE_ATTEMPTS) {
     try {
-      const blob = dataUrlToBlob(await captureElementImage(element, { ...attempt, ...layout, pixelRatio: fittedPixelRatio(APPLY_IMAGE_WIDTH, height, pixelRatio) }))
+      const blob = dataUrlToBlob(await captureElementImage(element, { ...attempt, ...layout }))
       if (blob.type === 'image/jpeg' && blob.size > 0 && blob.size <= MAX_PROFILE_IMAGE_BYTES) return blob
     } catch (error) {
       console.error('[Apply] profile image try failed', error)

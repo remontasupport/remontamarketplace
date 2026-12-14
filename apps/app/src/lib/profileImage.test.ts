@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const toJpeg = vi.fn();
 vi.mock("html-to-image", () => ({ toJpeg: (...a: unknown[]) => toJpeg(...a), toPng: vi.fn() }));
 
-const { APPLY_IMAGE_ATTEMPTS, APPLY_IMAGE_WIDTH, captureElementImage, DESKTOP_LAYOUT_CLASS, captureProfileJpeg, dataUrlToBlob, fittedPixelRatio, MAX_CANVAS_PIXELS, profileFileName } = await import("./profileImage");
+const { APPLY_IMAGE_ATTEMPTS, APPLY_IMAGE_WIDTH, captureElementImage, IMAGE_LAYOUT_CLASS, captureProfileJpeg, dataUrlToBlob, fittedPixelRatio, MAX_CANVAS_PIXELS, profileFileName } = await import("./profileImage");
 
 /** Just enough of an element for the capture (node test environment, no DOM). */
 function fakeElement() {
@@ -49,6 +49,16 @@ describe("captureElementImage", () => {
     expect(raw.style.values.has("box-shadow")).toBe(false);
     expect(child.style.values.has("display")).toBe(false);
     expect(classes.has("downloading")).toBe(false);
+  });
+
+  it("fits the pixel ratio to the element as captured (its size with the changes made)", async () => {
+    const { element, raw } = fakeElement();
+    raw.getBoundingClientRect = () => (raw.style.getPropertyValue("width") === "1200px" ? { width: 1200, height: 9000 } : { width: 400, height: 2000 });
+    toJpeg.mockResolvedValue("data:image/jpeg;base64,AA==");
+    await captureElementImage(element, { width: 1200, pixelRatio: 2, settleMs: 0 });
+    const { pixelRatio } = toJpeg.mock.calls[0]![1] as { pixelRatio: number };
+    expect(pixelRatio).toBeLessThan(2);
+    expect(1200 * 9000 * pixelRatio ** 2).toBeLessThanOrEqual(MAX_CANVAS_PIXELS);
   });
 
   it("restores them when the capture fails", async () => {
@@ -97,16 +107,16 @@ describe("captureProfileJpeg: the Apply's tries", () => {
     expect(last.filter({ tagName: "DIV" })).toBe(true);
   });
 
-  it("captures the desktop layout at a fixed width, whatever the device, and puts the element back", async () => {
+  it("captures the resume layout at a fixed width, whatever the device, and puts the element back", async () => {
     const { element, raw, classes } = fakeElement();
     toJpeg.mockImplementation(async () => {
       expect(raw.style.getPropertyValue("width")).toBe(`${APPLY_IMAGE_WIDTH}px`);
-      expect(classes.has(DESKTOP_LAYOUT_CLASS)).toBe(true);
+      expect(classes.has(IMAGE_LAYOUT_CLASS)).toBe(true);
       return JPEG_URL;
     });
     expect(await captureProfileJpeg(element)).not.toBeNull();
     expect(raw.style.getPropertyValue("width")).toBe("50%");
-    expect(classes.has(DESKTOP_LAYOUT_CLASS)).toBe(false);
+    expect(classes.has(IMAGE_LAYOUT_CLASS)).toBe(false);
   });
 
   it("an empty or non-JPEG answer is not an image", async () => {
