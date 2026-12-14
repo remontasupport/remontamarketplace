@@ -3,8 +3,8 @@
 ## Project Information
 - **Project**: Remonta marketplace monorepo (`apps/app`, `apps/web`, `apps/api`, `packages/*`, `infra/`)
 - **Project Type**: Brownfield
-- **Current Cycle**: none. `apply-profile-image` closed 2026-12-14 (`aidlc-docs/archive/apply-profile-image/`).
-- **Current Stage**: between cycles; the next cycle's topic is being chosen by the user.
+- **Current Cycle**: `document-expiry` (opened 2026-12-14, record branch `aidlc/document-expiry`): Claude reads the expiry date of a worker's uploaded compliance document and stores it in `verification_requirements."expiresAt"`.
+- **Current Stage**: INCEPTION: inventory `inception/reverse-engineering/document-expiry-inventory.md`; requirements R1-R7 drafted, waiting on O1-O6 (`inception/requirements/requirements.md`); draft plan U1 `expiry-extract-api`, U2 `expiry-backfill`, U3 `expiry-admin-app`.
 
 ## Previous cycles (archived, read-only)
 
