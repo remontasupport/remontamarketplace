@@ -21,6 +21,7 @@
     "check:worker": "node --import tsx scripts/worker-check.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@fastify/cors": "^11.1.0",
     "@fastify/multipart": "^9.3.0",
     "@google-cloud/storage": "^7",

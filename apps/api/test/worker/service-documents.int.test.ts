@@ -3,6 +3,7 @@
 // when TEST_DATABASE_URL points at localhost (CI's API Quality job).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { stagingKey } from '../../src/modules/registration/domain/photo-upload'
+import { DOCUMENT_RECORDED } from '../../src/modules/worker/domain/events'
 import { InMemoryPhotoStore } from '../registration/fakes'
 import { workerHarness, type WorkerHarness } from './harness'
 
@@ -73,13 +74,16 @@ describe.skipIf(!local)('U3b service documents on PostGIS', () => {
   })
 
   it('a new upload of the same type replaces it: the same row, SUBMITTED again; the old file kept as a version (document-history)', async () => {
-    await h.db.verificationRequirement.update({ where: { id: first }, data: { status: 'APPROVED', approvedAt: new Date(), reviewedBy: 'admin' } })
+    await h.db.verificationRequirement.update({ where: { id: first }, data: { status: 'APPROVED', approvedAt: new Date(), reviewedBy: 'admin', expiresAt: new Date('2027-01-31T00:00:00.000Z') } })
     const uploadId = await upload()
     const res = await confirm(uploadId, { fileName: 'AHPRA renewed.pdf' })
     expect(res.statusCode, res.body).toBe(201)
     expect(res.json().id).toBe(first)
     const row = await h.db.verificationRequirement.findUniqueOrThrow({ where: { id: first } })
-    expect(row).toMatchObject({ status: 'SUBMITTED', approvedAt: null, reviewedBy: null })
+    // document-expiry U1: the old file's expiry goes with it; the new file is queued to be read (AHPRA expires, D4).
+    expect(row).toMatchObject({ status: 'SUBMITTED', approvedAt: null, reviewedBy: null, expiresAt: null })
+    const queued = (await h.db.outboxEvent.findMany({ where: { type: DOCUMENT_RECORDED }, select: { payload: true } })).map((e) => e.payload)
+    expect(queued).toContainEqual({ requirementId: first, uploadId })
     expect(bucket.objects.has(firstKey)).toBe(true)
     const versions = await h.db.documentVersion.findMany({ where: { requirementId: first } })
     expect(versions).toHaveLength(1)

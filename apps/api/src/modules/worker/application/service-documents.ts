@@ -13,10 +13,13 @@ import type { ConfirmServiceDocumentBody, DocumentLink, ServiceDocument, Service
 import { DOCUMENT_HEADER_BYTES, DOCUMENT_MAX_BYTES, detectDocumentType, documentExtensionOf, matchesDeclared, type DocumentType } from '@remonta/schemas/document-type'
 import type { FastifyBaseLogger } from 'fastify'
 import { ApiError } from '../../../platform/errors'
+import { enqueue } from '../../../platform/outbox/outbox'
 import type { Prisma, Tx } from '../../../platform/persistence/db'
 import { StoreUnavailable, type PhotoStore } from '../../registration/adapters/photo-store'
 import { stagingKey } from '../../registration/domain/photo-upload'
 import { issueUploadTicket } from '../../registration/application/upload-ticket'
+import { DOCUMENT_RECORDED } from '../domain/events'
+import { expiryReadable } from '../domain/expiry-reading'
 import { uploadableDocuments } from '../domain/service-requirements'
 import { ADDITIONAL_CATEGORIES, OTHER_DOCUMENTS_NAME } from '../domain/requirement-groups'
 import { keepVersions, VERSION_SOURCE_SELECT } from './document-versions'
@@ -79,6 +82,8 @@ export interface ConfirmTarget {
   name: string
   kind: string
   required: boolean
+  /** document-expiry U1 (D4): the document carries an expiry, so Claude reads it after the save. */
+  readsExpiry?: boolean
 }
 
 /**
@@ -91,11 +96,11 @@ export const OTHER_DOCUMENTS_ID = 'other-documents'
 async function otherDocumentsTarget(db: Tx | Prisma.TransactionClient, userId: string, body: ConfirmServiceDocumentBody): Promise<ConfirmTarget> {
   const profile = await db.workerProfile.findUnique({ where: { userId }, select: { id: true } })
   if (!profile) throw new ApiError(404, 'worker profile not found')
-  const doc = await db.document.findUnique({ where: { id: body.requirementType }, select: { name: true, category: true } })
+  const doc = await db.document.findUnique({ where: { id: body.requirementType }, select: { name: true, category: true, hasExpiration: true } })
   if (!doc || !ADDITIONAL_CATEGORIES.has(doc.category)) {
     throw new ApiError(400, `document type ${body.requirementType} not an additional credential`, { requirementType: ['We do not ask for that document here'] })
   }
-  return { profileId: profile.id, categoryName: OTHER_DOCUMENTS_NAME, name: doc.name, kind: 'QUALIFICATION', required: false }
+  return { profileId: profile.id, categoryName: OTHER_DOCUMENTS_NAME, name: doc.name, kind: 'QUALIFICATION', required: false, readsExpiry: expiryReadable(body.requirementType, 'service', doc.hasExpiration) }
 }
 
 export async function confirmTargetOf(db: Tx | Prisma.TransactionClient, userId: string, body: ConfirmServiceDocumentBody): Promise<ConfirmTarget> {
@@ -111,7 +116,7 @@ export async function confirmTargetOf(db: Tx | Prisma.TransactionClient, userId:
   const doc = uploadableDocuments(service.categoryName, service.subcategoryIds).get(body.requirementType)
   // S3: today any type string became a row; only the types the service calls for are accepted.
   if (!doc) throw new ApiError(400, `document type ${body.requirementType} not for ${body.categoryId}`, { requirementType: ['This service does not ask for that document'] })
-  return { profileId: profile.id, categoryName: service.categoryName, name: doc.name, kind: doc.kind, required: doc.required }
+  return { profileId: profile.id, categoryName: service.categoryName, name: doc.name, kind: doc.kind, required: doc.required, readsExpiry: expiryReadable(body.requirementType, 'service') }
 }
 
 export interface StagedDocument {
@@ -217,6 +222,8 @@ export async function recordDocument(
     approvedAt: null,
     rejectedAt: null,
     rejectionReason: null,
+    // document-expiry U1: a new file's expiry is its own; the old file's date goes with it (as compliance documents do).
+    expiresAt: null,
     updatedAt: now,
     metadata,
   }
@@ -224,6 +231,7 @@ export async function recordDocument(
     ? await tx.verificationRequirement.update({ where: { id }, data, select: ROW_SELECT })
     : await tx.verificationRequirement.create({ data: { id, workerProfileId: target.profileId, requirementType, isRequired: target.required, ...data }, select: ROW_SELECT })
   if (existing && isReplaced(existing, staged.key, row.documentUrl)) await keepVersions(tx, [existing], 'REPLACED', now)
+  if (target.readsExpiry) await enqueue(tx, { type: DOCUMENT_RECORDED, payload: { requirementId: id, uploadId: body.uploadId } }, now)
   return documentView(row)
 }
 

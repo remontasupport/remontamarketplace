@@ -40,6 +40,8 @@ export const SECRET_NAMES = [
   'N8N_WORKER_PROFILE_WEBHOOK_URL',
   // apply-profile-image U1: the n8n workflow told of a job application (multipart, with the profile image); staging holds `off` unless a test workflow.
   'N8N_JOB_APPLY_WEBHOOK_URL',
+  // document-expiry U1: the Claude API key that reads the expiry of a worker's uploaded document (one key per stage).
+  'ANTHROPIC_API_KEY',
   'API_TOKEN_SECRET',
   'API_TOKEN_SECRET_PREVIOUS',
 ] as const
@@ -85,6 +87,9 @@ const common = {
   COMPLETION_MODEL: 'legacy',
   COMPLETION_SYNC_INTERVAL_MS: '300000',
   MAX_EVENT_LOOP_DELAY_MS: '200',
+  // document-expiry U1: Claude's readings are stored on the row only; `apply` (writing expiresAt) after the user has
+  // reviewed staging's and production's reports.
+  EXPIRY_EXTRACTION: 'report',
 } as const
 
 export const STAGES: Readonly<Record<Stage, StageConfig>> = {

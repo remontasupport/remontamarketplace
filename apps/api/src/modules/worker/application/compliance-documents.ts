@@ -10,7 +10,10 @@ import { randomUUID } from 'node:crypto'
 import type { ComplianceDocument, ConfirmComplianceDocumentBody } from '@remonta/api-contract'
 import { ApiError } from '../../../platform/errors'
 import type { Prisma, Tx } from '../../../platform/persistence/db'
+import { enqueue } from '../../../platform/outbox/outbox'
 import { complianceSpecOf, LEGACY_COMPLIANCE_FOLDERS, type ComplianceDocumentSpec } from '../domain/compliance-documents'
+import { DOCUMENT_RECORDED } from '../domain/events'
+import { expiryReadable } from '../domain/expiry-reading'
 import { isBlobUrl } from './photos'
 import { keepVersions, VERSION_SOURCE_SELECT } from './document-versions'
 import { documentPath, isReplaced, type StagedDocument } from './service-documents'
@@ -56,6 +59,8 @@ export interface ComplianceTarget {
   profileId: string
   type: string
   spec: ComplianceDocumentSpec
+  /** document-expiry U1: the document carries an expiry, so Claude reads it after the save. */
+  readsExpiry?: boolean
 }
 
 /** The worker's profile and the type's spec, read before the bucket is touched; the type's own rules on the body. */
@@ -63,13 +68,14 @@ export async function complianceTargetOf(db: Tx | Prisma.TransactionClient, user
   const profile = await db.workerProfile.findUnique({ where: { userId }, select: { id: true } })
   if (!profile) throw new ApiError(404, 'worker profile not found')
   const known = complianceSpecOf(body.requirementType, null)
-  const spec = known ?? complianceSpecOf(body.requirementType, await db.document.findUnique({ where: { id: body.requirementType }, select: { name: true, category: true } }))
+  const catalogue = known ? null : await db.document.findUnique({ where: { id: body.requirementType }, select: { name: true, category: true, hasExpiration: true } })
+  const spec = known ?? complianceSpecOf(body.requirementType, catalogue)
   // C4: today any type string became a row; only the table's types and the catalogue's compliance and training documents.
   if (!spec) throw new ApiError(400, `document type ${body.requirementType} not a compliance document`, { requirementType: ['That is not a document we ask for here'] })
   if (spec.expiryRequired && !body.expiryDate) throw new ApiError(400, `${body.requirementType} needs an expiry`, { expiryDate: ['Please enter the expiry date'] })
   if (!spec.acknowledgement && body.acknowledgement) throw new ApiError(400, 'acknowledgement only for the Code of Conduct', { acknowledgement: ['Not for this document'] })
   if (spec.acknowledgement && !body.acknowledgement) throw new ApiError(400, 'the Code of Conduct needs its acknowledgement', { acknowledgement: ['Please sign the Code of Conduct'] })
-  return { profileId: profile.id, type: body.requirementType, spec }
+  return { profileId: profile.id, type: body.requirementType, spec, readsExpiry: expiryReadable(body.requirementType, 'compliance', catalogue?.hasExpiration) }
 }
 
 /** Records the file as the row of its type; the row it replaces is kept as a version, file included (document-history). */
@@ -118,6 +124,7 @@ export async function recordComplianceDocument(
   // As today: a new document puts the worker in the review queue.
   await tx.workerProfile.update({ where: { id: target.profileId }, data: { verificationStatus: 'PENDING_REVIEW' }, select: { id: true } })
   if (existing && isReplaced(existing, staged.key, row.documentUrl)) await keepVersions(tx, [existing], 'REPLACED', now)
+  if (target.readsExpiry) await enqueue(tx, { type: DOCUMENT_RECORDED, payload: { requirementId: id, uploadId: body.uploadId } }, now)
   return complianceView(row)
 }
 

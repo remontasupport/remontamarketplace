@@ -98,6 +98,18 @@ describe('loadConfig', () => {
     expect(problems({ ...complete, N8N_JOB_APPLY_WEBHOOK_URL: 'http://apply-flows.example.test/webhook/a' }).join()).toContain('N8N_JOB_APPLY_WEBHOOK_URL')
   })
 
+  it('document-expiry: off by default; report or apply needs the Claude key; `off` is no key', () => {
+    const def = loadConfig(complete)
+    expect(def.EXPIRY_EXTRACTION).toBe('off')
+    expect(def.EXPIRY_EXTRACTION_DAILY_CAP).toBe(300)
+    expect(def.EXPIRY_EXTRACTION_CONCURRENCY).toBe(2)
+    expect(loadConfig({ ...complete, ANTHROPIC_API_KEY: 'off' }).ANTHROPIC_API_KEY).toBeUndefined()
+    expect(problems({ ...complete, EXPIRY_EXTRACTION: 'report' }).join()).toContain('ANTHROPIC_API_KEY')
+    expect(problems({ ...complete, EXPIRY_EXTRACTION: 'apply', ANTHROPIC_API_KEY: 'off' }).join()).toContain('ANTHROPIC_API_KEY')
+    expect(loadConfig({ ...complete, EXPIRY_EXTRACTION: 'report', ANTHROPIC_API_KEY: 'sk-ant-test-0000000000000' }).EXPIRY_EXTRACTION).toBe('report')
+    expect(problems({ ...complete, EXPIRY_EXTRACTION: 'always' }).join()).toContain('EXPIRY_EXTRACTION')
+  })
+
   it('names the photo bucket per stage and needs the Blob token (the clean copies live in Blob)', () => {
     expect(problems({ ...complete, BLOB_READ_WRITE_TOKEN: undefined }).join()).toContain('BLOB_READ_WRITE_TOKEN')
     expect(problems({ ...complete, PHOTO_BUCKET: 'Not A Bucket' }).join()).toContain('PHOTO_BUCKET')

@@ -231,6 +231,42 @@ every application saved, no 429, none still refused after its retries, the last 
 nothing DEAD. Staging (one instance), 2026-12-13: without retries 117/1,000 saved (883 shed); with them 1,000/1,000, the
 last at 24.5 s, the outbox drained in 99 s.
 
+### Expiry dates read by Claude (document-expiry U1, 2026-12-14)
+
+When a worker's compliance or service document that carries an expiry is recorded (`recordComplianceDocument`,
+`recordDocument`), the same transaction queues the outbox event `DocumentRecorded {requirementId, uploadId}`. Which
+types (`domain/expiry-reading.ts`, `expiryReadable`): passport, driver's licences, Medicare card, working rights / right
+to work, Working with Children Check, NDIS Worker Screening; service documents AHPRA registration, professional
+association membership, professional indemnity and public liability insurance, trade licence, First Aid & CPR; any
+catalogue document (generic compliance step, Other Documents) whose `hasExpiration` is true. **Never sent:** the police
+check (no printed expiry, D3), birth certificate, utility bill, bank statement, contract, Code of Conduct, other trainings.
+A new service document now clears the row's old `expiresAt`, as a compliance document always has.
+
+**The reading** (`outbox/document-expiry-reader.ts`, its own dispatcher: `EXPIRY_EXTRACTION_CONCURRENCY` (2) at a time
+per instance, 120 s each): the file is read from the bucket (an image turned upright into a JPEG at most 2000 px; a PDF
+as it is, up to 20 MB) and sent to Claude (`adapters/expiry-reader.ts`: `claude-opus-5-5`, effort low, structured
+output `{found, expiryDate, confidence, documentKind, note}`, the server-side refusal fallback). The answer is stored
+on the row as `metadata.expiryExtraction` = `{uploadId, outcome, reason?, date, confidence, documentKind, note, model,
+mode, readAt}`. **What is written (D2)**: `expiresAt` only when it is empty, the reading is `high` confidence and the date
+is real, after today and at most 15 years ahead (`decideExpiry`); in one statement that writes only while the row still
+holds that upload and `expiresAt` is still empty. A date typed by the worker or set by an admin is never overwritten.
+
+| Outcome | Meaning |
+|---|---|
+| `WRITTEN` / `WOULD_WRITE` | the date went into `expiresAt` (`apply`) / would have (`report`) |
+| `CONFIRMED` | `expiresAt` was already set and the reading agrees |
+| `FLAGGED` | for an admin: `reason` `expired`, `low-confidence`, `differs` (from the date already there), `implausible` |
+| `NOT_FOUND` | no expiry on the document |
+| `UNREADABLE` | `reason` `too-large`, `undecodable` (e.g. a HEIC the image library cannot open), `rejected` (by the api), `no-file` (a legacy Blob row) |
+| `REFUSED` | Claude declined, after the fallback |
+| `SKIPPED` | over `EXPIRY_EXTRACTION_DAILY_CAP` (300 per instance per UTC day) |
+
+`EXPIRY_EXTRACTION`: `off` (default, local runs: nothing leaves the machine), `report` (both stages at release: the
+reading is stored, `expiresAt` untouched), `apply`. `ANTHROPIC_API_KEY` (Secret Manager per stage) is required unless
+`off`. A failed call (rate limit, overload, network) is retried by the SDK twice, then, like a malformed answer, by
+the outbox (2-32 min, then DEAD). Each reading is logged as `document-expiry` (`requirementId`, `outcome`, `reason`,
+`confidence`, `written`); the document's content and personal details are never logged.
+
 ## 3. Caching
 
 Each 200 (except `GET /v1/worker/tour`, never cached) carries `Cache-Control: private, max-age=60`, `Vary: Authorization` and a strong `ETag` (a hash of the

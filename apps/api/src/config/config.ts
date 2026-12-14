@@ -79,6 +79,18 @@ const envSchema = z.object({
   JOB_APPLY_WEBHOOK_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(4),
   /** apply-profile-image U1 (D9): the 90-day job only counts the application images (`report`, the first release) or deletes them (`apply`). */
   APPLICATION_IMAGE_RETENTION: z.enum(['report', 'apply']).default('report'),
+  /**
+   * document-expiry U1: Claude reads the expiry date of a worker's uploaded document. `off` (the default, local runs):
+   * nothing is sent; `report`: the reading is stored on the row, expiresAt untouched; `apply`: a safe reading is also
+   * written into expiresAt (D2).
+   */
+  EXPIRY_EXTRACTION: z.enum(['off', 'report', 'apply']).default('off'),
+  /** The Claude API key (Secret Manager per stage). `off` = none; required unless EXPIRY_EXTRACTION is off. */
+  ANTHROPIC_API_KEY: z.union([z.literal('off').transform(() => undefined), z.string().min(20, 'shorter than 20 characters')]).optional(),
+  /** Readings per instance per UTC day; the rest are stored as SKIPPED. A cost ceiling next to the Console's spend limit. */
+  EXPIRY_EXTRACTION_DAILY_CAP: z.coerce.number().int().min(0).max(10_000).default(300),
+  /** Readings in flight per instance (the batch size of the expiry dispatcher). */
+  EXPIRY_EXTRACTION_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
 
   /** Keys the IP hash stored with staged photos, so raw IPs are never stored. */
   IP_HASH_SECRET: z.string().min(32, 'missing or shorter than 32 characters'),
@@ -159,6 +171,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   const extra: string[] = []
   if (e.NODE_ENV === 'production' && e.GCS_API_ENDPOINT) extra.push('GCS_API_ENDPOINT: a fake storage server is not allowed in production')
   if (e.EMAIL_MODE === 'log' && (e.NODE_ENV === 'production' || e.K_SERVICE)) extra.push('EMAIL_MODE: log is for local development only (not production, not Cloud Run)')
+  if (e.EXPIRY_EXTRACTION !== 'off' && !e.ANTHROPIC_API_KEY) extra.push(`ANTHROPIC_API_KEY: required when EXPIRY_EXTRACTION is ${e.EXPIRY_EXTRACTION}`)
   if (extra.length) throw new ConfigError(extra)
   return {
     ...e,

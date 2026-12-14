@@ -3,6 +3,8 @@
 // memory. Runs only when TEST_DATABASE_URL points at localhost (CI's API Quality job).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { stagingKey } from '../../src/modules/registration/domain/photo-upload'
+import { DOCUMENT_RECORDED } from '../../src/modules/worker/domain/events'
+import { documentExpiryReaderHandler } from '../../src/modules/worker/outbox/document-expiry-reader'
 import { InMemoryPhotoStore } from '../registration/fakes'
 import { workerHarness, type WorkerHarness } from './harness'
 
@@ -147,5 +149,34 @@ describe.skipIf(!local)('U4a compliance documents on PostGIS', () => {
     expect(await h.db.documentVersion.count({ where: { requirementId: claim.id } })).toBe(0)
     const sq = await h.db.verificationRequirement.findFirstOrThrow({ where: { workerProfileId: h.a.profileId, documentCategory: 'SERVICE_QUALIFICATION' } })
     expect((await send('DELETE', `/v1/worker/compliance-documents/${sq.id}`, undefined, () => h.a.userId)).statusCode).toBe(404)
+  })
+
+  it('document-expiry: a type that expires queues a reading, others do not; the reading writes an empty expiry once, never over one', async () => {
+    const eventsFor = async (requirementId: string) =>
+      (await h.db.outboxEvent.findMany({ where: { type: DOCUMENT_RECORDED }, select: { id: true, payload: true } })).filter((e) => (e.payload as { requirementId?: string }).requirementId === requirementId)
+    const wwcc = await confirm({ requirementType: 'working-with-children' })
+    expect(wwcc.statusCode, wwcc.body).toBe(201)
+    const [event] = await eventsFor(wwcc.json().id)
+    const row = await h.db.verificationRequirement.findUniqueOrThrow({ where: { id: wwcc.json().id } })
+    expect(event!.payload).toEqual({ requirementId: row.id, uploadId: (row.metadata as { uploadId: string }).uploadId })
+    const police2 = await confirm({ requirementType: 'police-check' })
+    expect(await eventsFor(police2.json().id)).toHaveLength(0)
+
+    const reading = { found: true, expiryDate: `${new Date().getUTCFullYear() + 3}-05-31`, confidence: 'high' as const, documentKind: 'WWCC', note: 'front' }
+    const reader = { read: async () => ({ kind: 'read' as const, read: reading, model: 'claude-opus-5-5' }) }
+    const handler = documentExpiryReaderHandler({ db: h.db, bucket, reader, mode: 'apply', dailyCap: 10, log: { info: () => undefined } as never })
+    const run = () => handler({ id: event!.id, type: DOCUMENT_RECORDED, payload: event!.payload, attempts: 1 }, new AbortController().signal)
+    await run()
+    const after = await h.db.verificationRequirement.findUniqueOrThrow({ where: { id: row.id } })
+    expect(after.expiresAt?.toISOString()).toBe(`${reading.expiryDate}T00:00:00.000Z`)
+    expect((after.metadata as Record<string, any>).expiryExtraction).toMatchObject({ outcome: 'WRITTEN', date: reading.expiryDate, uploadId: event!.payload && (event!.payload as any).uploadId })
+    expect((after.metadata as Record<string, any>).storageKey).toBe((row.metadata as Record<string, any>).storageKey) // the rest of metadata kept
+
+    // An admin's date set in the meantime wins: the statement writes only into an empty column.
+    await h.db.verificationRequirement.update({ where: { id: row.id }, data: { expiresAt: new Date('2030-01-01T00:00:00.000Z'), metadata: { ...(row.metadata as object) } } })
+    await run()
+    const kept = await h.db.verificationRequirement.findUniqueOrThrow({ where: { id: row.id } })
+    expect(kept.expiresAt?.toISOString()).toBe('2030-01-01T00:00:00.000Z')
+    expect((kept.metadata as Record<string, any>).expiryExtraction).toMatchObject({ outcome: 'FLAGGED', reason: 'differs' })
   })
 })

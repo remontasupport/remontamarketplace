@@ -66,6 +66,8 @@ spec:
               value: "300000"
             - name: MAX_EVENT_LOOP_DELAY_MS
               value: "200"
+            - name: EXPIRY_EXTRACTION
+              value: report
             - name: CORS_ORIGINS
               value: https://*.vercel.app
             - name: RECAPTCHA_ALLOWED_HOSTNAMES
@@ -120,6 +122,11 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: remonta-api-staging-N8N_JOB_APPLY_WEBHOOK_URL
+                  key: latest
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: remonta-api-staging-ANTHROPIC_API_KEY
                   key: latest
             - name: API_TOKEN_SECRET
               valueFrom:

@@ -93,6 +93,7 @@ printf '%s' '<value>' | gcloud secrets versions add remonta-api-staging-AUTH_DAT
 # N8N_SERVICE_REQUEST_WEBHOOK_URL: prod = the value of Vercel's Cancel_Archive_Webhook; staging = off (never the live webhook)
 # N8N_WORKER_PROFILE_WEBHOOK_URL: prod = the n8n workflow that updates the worker's Zoho record; staging = off or a test workflow
 # N8N_JOB_APPLY_WEBHOOK_URL: prod = the n8n workflow the dashboard's Apply posted to (multipart since apply-profile-image); staging = off or a test workflow
+# ANTHROPIC_API_KEY: a Claude API key (platform.claude.com, one per stage); `off` only together with EXPIRY_EXTRACTION=off
 ```
 
 Staging's `AUTH_DATABASE_URL` is the `rehearse-w1` Neon branch's **pooled** string; its reCAPTCHA secret is

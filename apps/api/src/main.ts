@@ -27,9 +27,11 @@ import { photoUploadedHandler } from './modules/registration/application/photo-p
 import { PHOTO_UPLOADED } from './modules/registration/domain/events'
 import { SERVICE_REQUEST_STATUS_CHANGED } from './modules/admin/domain/events'
 import { serviceRequestWebhookHandler } from './modules/admin/outbox/service-request-webhook'
-import { JOB_APPLICATION_SUBMITTED, WORKER_ACCOUNT_DETAILS_CHANGED } from './modules/worker/domain/events'
+import { DOCUMENT_RECORDED, JOB_APPLICATION_SUBMITTED, WORKER_ACCOUNT_DETAILS_CHANGED } from './modules/worker/domain/events'
 import { accountDetailsWebhookHandler } from './modules/worker/outbox/account-details-webhook'
 import { jobApplyWebhookHandler } from './modules/worker/outbox/job-apply-webhook'
+import { documentExpiryReaderHandler } from './modules/worker/outbox/document-expiry-reader'
+import { ClaudeExpiryReader } from './modules/worker/adapters/expiry-reader'
 import { applicationImageRetentionJob } from './modules/worker/application-image-retention.job'
 import { registrationHandlers } from './modules/registration/registration.handlers'
 import { WorkerPoolHasher } from './platform/security/password-hasher'
@@ -118,6 +120,16 @@ async function main() {
   outboxHandlers.set(JOB_APPLICATION_SUBMITTED, jobApplyWebhookHandler({ db, http, url: config.N8N_JOB_APPLY_WEBHOOK_URL, bucket, log, concurrency: config.JOB_APPLY_WEBHOOK_CONCURRENCY }))
   const dispatcher = new OutboxDispatcher(db, outboxHandlers, log)
   dispatcher.start(config.OUTBOX_POLL_MS)
+  // document-expiry U1: Claude reads a document's expiry on its own dispatcher (a reading takes seconds; the main
+  // dispatcher's handler timeout is 15 s). It claims only DocumentRecorded; the main one never does.
+  const expiryReader = config.ANTHROPIC_API_KEY ? new ClaudeExpiryReader(config.ANTHROPIC_API_KEY) : undefined
+  const expiryDispatcher = new OutboxDispatcher(
+    db,
+    new Map([[DOCUMENT_RECORDED, documentExpiryReaderHandler({ db, bucket, reader: expiryReader, mode: config.EXPIRY_EXTRACTION, dailyCap: config.EXPIRY_EXTRACTION_DAILY_CAP, log })]]),
+    log,
+    { batchSize: config.EXPIRY_EXTRACTION_CONCURRENCY, handlerTimeoutMs: 120_000 },
+  )
+  expiryDispatcher.start(config.OUTBOX_POLL_MS)
   const jobs: Job[] = [
     onboardingReconcilerJob(db, log, { everyMs: config.RECONCILER_INTERVAL_MS }),
     // onboarding-tour C1: the stored completion flags kept true after admin reviews, expiries and catalogue changes.
@@ -142,6 +154,7 @@ async function main() {
     log.info({ signal }, 'shutting down')
     await scheduler.stop()
     await dispatcher.stop()
+    await expiryDispatcher.stop()
     shedder.stop()
     await hasher.close()
     await app.close()
