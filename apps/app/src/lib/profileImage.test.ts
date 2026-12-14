@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const toJpeg = vi.fn();
 vi.mock("html-to-image", () => ({ toJpeg: (...a: unknown[]) => toJpeg(...a), toPng: vi.fn() }));
 
-const { APPLY_IMAGE_ATTEMPTS, APPLY_IMAGE_WIDTH, captureElementImage, IMAGE_LAYOUT_CLASS, captureProfileJpeg, dataUrlToBlob, fittedPixelRatio, MAX_CANVAS_PIXELS, profileFileName } = await import("./profileImage");
+const { APPLY_IMAGE_ATTEMPTS, captureElementImage, captureProfileJpeg, RESUME_CLASSES, resumeColumns, resumeWidth, dataUrlToBlob, fittedPixelRatio, MAX_CANVAS_PIXELS, profileFileName } = await import("./profileImage");
 
 /** Just enough of an element for the capture (node test environment, no DOM). */
 function fakeElement() {
@@ -107,22 +107,50 @@ describe("captureProfileJpeg: the Apply's tries", () => {
     expect(last.filter({ tagName: "DIV" })).toBe(true);
   });
 
-  it("captures the resume layout at a fixed width, whatever the device, and puts the element back", async () => {
+  it("captures the resume page, whatever the device, and puts the element back", async () => {
     const { element, raw, classes } = fakeElement();
     toJpeg.mockImplementation(async () => {
-      expect(raw.style.getPropertyValue("width")).toBe(`${APPLY_IMAGE_WIDTH}px`);
-      expect(classes.has(IMAGE_LAYOUT_CLASS)).toBe(true);
+      expect(raw.style.getPropertyValue("width")).toMatch(/^\d+px$/);
+      expect(raw.style.getPropertyValue("--resume-columns")).toMatch(/^[234]$/);
+      for (const name of RESUME_CLASSES) expect(classes.has(name)).toBe(true);
       return JPEG_URL;
     });
     expect(await captureProfileJpeg(element)).not.toBeNull();
     expect(raw.style.getPropertyValue("width")).toBe("50%");
-    expect(classes.has(IMAGE_LAYOUT_CLASS)).toBe(false);
+    expect(raw.style.values.has("--resume-columns")).toBe(false);
+    for (const name of RESUME_CLASSES) expect(classes.has(name)).toBe(false);
   });
 
   it("an empty or non-JPEG answer is not an image", async () => {
     const { element } = fakeElement();
     toJpeg.mockResolvedValue("data:,");
     expect(await captureProfileJpeg(element)).toBeNull();
+  });
+});
+
+describe("resumeColumns", () => {
+  /** A profile whose content keeps the same area at any width: the wider, the shorter (as columns are added). */
+  function profileOfArea(area: number) {
+    const { element, raw } = fakeElement();
+    raw.getBoundingClientRect = () => {
+      const width = parseFloat(raw.style.getPropertyValue("width")) || 800;
+      return { width, height: area / width };
+    };
+    return { element, raw };
+  }
+  const a4Area = (columns: number) => resumeWidth(columns) ** 2 * Math.SQRT2;
+
+  it("chooses the column count whose page comes closest to A4: more columns for a longer profile", async () => {
+    expect(await resumeColumns(profileOfArea(a4Area(2)).element)).toBe(2);
+    expect(await resumeColumns(profileOfArea(a4Area(3)).element)).toBe(3);
+    expect(await resumeColumns(profileOfArea(a4Area(4) * 3).element)).toBe(4);
+  });
+
+  it("puts the element back after measuring", async () => {
+    const { element, raw } = profileOfArea(a4Area(3));
+    await resumeColumns(element);
+    expect(raw.style.getPropertyValue("width")).toBe("50%");
+    expect(raw.style.values.has("--resume-columns")).toBe(false);
   });
 });
 
