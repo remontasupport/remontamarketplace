@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, Suspense } from "react";
+import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { useProfilePreview } from "@/hooks/useProfilePreview";
 import WorkerProfileView from "@/components/profile/WorkerProfileView";
+import ProfileResume from "@/components/profile/ProfileResume";
 import Loader from "@/components/ui/Loader";
 import "@/app/styles/profile-preview.css";
 import { checkRequiredSections } from "@/utils/profileSections";
 import { captureProfileJpeg } from "@/lib/profileImage";
 import { applyForJob } from "@/features/worker/apply";
+import { resumeContent, rolesLine } from "@/features/worker/resume";
 
 interface ApplyModalProps {
   jobTitle: string;
@@ -33,15 +35,16 @@ function ApplyModalContent({ jobTitle, jobId, jobService, onClose, onApplied, in
     onClose();
   };
 
-  // The profile as the worker sees it here (D3): its image goes with the application, which n8n is told about by the
-  // api's outbox (apply-profile-image U1). The image is made in the browser only (D7) and never blocks the application.
-  const profileRef = useRef<HTMLDivElement>(null);
+  // The profile as a one-page resume (ProfileResume, drawn off screen; was the dialog's own view, D3, until 2026-12-14):
+  // its image goes with the application, which n8n is told about by the api's outbox (apply-profile-image U1). The image
+  // is made in the browser only (D7) and never blocks the application.
+  const resumeRef = useRef<HTMLDivElement>(null);
 
   const handleApply = async () => {
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      const image = profileRef.current ? await captureProfileJpeg(profileRef.current) : null;
+      const image = resumeRef.current ? await captureProfileJpeg(resumeRef.current) : null;
       const result = await applyForJob(jobId, image);
       if (!result.ok) {
         setSubmitError(result.message);
@@ -100,20 +103,8 @@ function ApplyModalContent({ jobTitle, jobId, jobService, onClose, onApplied, in
       ? `${profile.firstName[0]}${profile.lastName[0]}`
       : "U";
 
-  const servicesText =
-    services && services.length > 0
-      ? services
-          .flatMap((service: any) => {
-            if (
-              service.categoryName === "Therapeutic Supports" &&
-              service.subcategories?.length > 0
-            ) {
-              return service.subcategories.map((sub: any) => sub.subcategoryName);
-            }
-            return [service.categoryName];
-          })
-          .join(" / ")
-      : "Support Worker";
+  const servicesText = rolesLine(services);
+  const resume = useMemo(() => (profileData ? resumeContent(profileData) : null), [profileData]);
 
   /* ── Backdrop (shared) ── */
   return (
@@ -225,7 +216,7 @@ function ApplyModalContent({ jobTitle, jobId, jobService, onClose, onApplied, in
             )}
 
             {!isLoading && profile && (
-              <div className="profile-preview-page" ref={profileRef}>
+              <div className="profile-preview-page">
                 {/* Profile Header */}
                 <div className="profile-preview-header">
                   <div className="profile-preview-header-content">
@@ -257,6 +248,13 @@ function ApplyModalContent({ jobTitle, jobId, jobService, onClose, onApplied, in
                   isPublicView={true}
                   allOpen
                 />
+              </div>
+            )}
+
+            {/* The resume the Apply sends as its image: laid out off screen, never seen or reached here */}
+            {resume && (
+              <div className="resume-offscreen" aria-hidden="true" inert>
+                <ProfileResume ref={resumeRef} content={resume} />
               </div>
             )}
           </div>

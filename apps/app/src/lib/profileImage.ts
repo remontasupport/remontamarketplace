@@ -12,8 +12,8 @@ export interface CaptureOptions {
   pixelRatio?: number
   /** Fix the element's width (and max-width) in px during the capture, for a consistent layout. */
   width?: number
-  /** Classes added to the element during the capture (e.g. `downloading`). */
-  className?: string | string[]
+  /** A class added to the element during the capture (e.g. `downloading`). */
+  className?: string
   /** Selectors, inside the element, hidden during the capture. */
   hide?: string[]
   /** Inline styles set during the capture: [element, { property: value }]. */
@@ -24,10 +24,9 @@ export interface CaptureOptions {
   render?: { skipFonts?: boolean; imagePlaceholder?: string; filter?: (node: HTMLElement) => boolean }
 }
 
-type LayoutChanges = Pick<CaptureOptions, 'width' | 'className' | 'hide' | 'styles'>
-
-/** Runs `run` with the element changed (width, classes, hidden parts, styles), then puts every change back, even on failure. */
-async function withChanges<T>(element: HTMLElement, { width, className, hide = [], styles = [] }: LayoutChanges, run: () => T | Promise<T>): Promise<T> {
+/** Returns the image as a data URL. */
+export async function captureElementImage(element: HTMLElement, options: CaptureOptions = {}): Promise<string> {
+  const { format = 'jpeg', quality = 0.95, pixelRatio = 2, width, className, hide = [], styles = [], settleMs = 150, render: extra = {} } = options
   const restores: Array<() => void> = []
   const setStyle = (el: HTMLElement, property: string, value: string) => {
     const previous = el.style.getPropertyValue(property)
@@ -40,10 +39,9 @@ async function withChanges<T>(element: HTMLElement, { width, className, hide = [
       setStyle(element, 'width', `${width}px`)
       setStyle(element, 'max-width', `${width}px`)
     }
-    for (const name of [className ?? []].flat()) {
-      if (element.classList.contains(name)) continue
-      element.classList.add(name)
-      restores.push(() => element.classList.remove(name))
+    if (className && !element.classList.contains(className)) {
+      element.classList.add(className)
+      restores.push(() => element.classList.remove(className))
     }
     for (const selector of hide) {
       element.querySelectorAll<HTMLElement>(selector).forEach((el) => setStyle(el, 'display', 'none'))
@@ -51,16 +49,6 @@ async function withChanges<T>(element: HTMLElement, { width, className, hide = [
     for (const [el, values] of styles) {
       if (el) for (const [property, value] of Object.entries(values)) setStyle(el, property, value)
     }
-    return await run()
-  } finally {
-    for (const restore of restores.reverse()) restore()
-  }
-}
-
-/** Returns the image as a data URL. */
-export async function captureElementImage(element: HTMLElement, options: CaptureOptions = {}): Promise<string> {
-  const { format = 'jpeg', quality = 0.95, pixelRatio = 2, settleMs = 150, render: extra = {} } = options
-  return withChanges(element, options, async () => {
     if (settleMs > 0) await new Promise((resolve) => setTimeout(resolve, settleMs))
     // Measured with the changes made: the pixel ratio, at most the one asked for, that still fits one canvas.
     const size = element.getBoundingClientRect()
@@ -68,7 +56,9 @@ export async function captureElementImage(element: HTMLElement, options: Capture
     const { toJpeg, toPng } = await import('html-to-image')
     const render = format === 'png' ? toPng : toJpeg
     return await render(element, { quality, pixelRatio: fittedPixelRatio(size.width, size.height, pixelRatio), backgroundColor: '#ffffff', ...extra })
-  })
+  } finally {
+    for (const restore of restores.reverse()) restore()
+  }
 }
 
 /** Saves a data URL as a file on the device (the admin downloads). */
@@ -121,53 +111,14 @@ export const APPLY_IMAGE_ATTEMPTS: ReadonlyArray<{ pixelRatio: number; quality: 
 ]
 
 /**
- * The classes of the Apply image (app/styles/profile-preview.css): `downloading`, the profile images' larger type and
- * tighter spacing, never the phone layout (the admin downloads use it too); and `resume`, every section, About Me
- * first, flowing down RESUME_COLUMNS balanced columns (the CSS variable --resume-columns).
- */
-export const RESUME_CLASSES = ['downloading', 'resume']
-
-/** A resume column's width in px, and the space between columns and around them (`.resume` in the CSS). */
-export const RESUME_COLUMN_WIDTH = 600
-export const RESUME_GAP = 56
-export const RESUME_PADDING = 48
-
-/** The column counts tried; the one whose page comes closest to A4 (height = width x 1.414) is used. */
-export const RESUME_COLUMNS = [2, 3, 4] as const
-const A4_RATIO = Math.SQRT2
-
-/** The image's width in px for a number of columns. */
-export function resumeWidth(columns: number): number {
-  return columns * RESUME_COLUMN_WIDTH + (columns - 1) * RESUME_GAP + 2 * RESUME_PADDING
-}
-
-function resumeLayout(element: HTMLElement, columns: number): LayoutChanges {
-  return { width: resumeWidth(columns), className: RESUME_CLASSES, styles: [[element, { '--resume-columns': String(columns) }]] }
-}
-
-/** The column count whose page comes closest to A4: a long profile gets more columns, a short one fewer. */
-export async function resumeColumns(element: HTMLElement): Promise<number> {
-  let best: { columns: number; distance: number } = { columns: RESUME_COLUMNS[1], distance: Infinity }
-  for (const columns of RESUME_COLUMNS) {
-    const { width, height } = await withChanges(element, resumeLayout(element, columns), () => element.getBoundingClientRect())
-    const distance = width > 0 ? Math.abs(Math.log(height / width / A4_RATIO)) : Infinity
-    if (distance < best.distance) best = { columns, distance }
-  }
-  return best.columns
-}
-
-/**
- * The dashboard Apply's image: the profile as a resume page (RESUME_CLASSES, resumeColumns) whatever the device, as a
- * JPEG within MAX_PROFILE_IMAGE_BYTES. Each try of APPLY_IMAGE_ATTEMPTS in turn (captureElementImage fits the pixel
- * ratio to one canvas); null when none works: the application goes without it.
+ * The dashboard Apply's image: the resume page (components/profile/ProfileResume.tsx, its own fixed width, whatever the
+ * device) as a JPEG within MAX_PROFILE_IMAGE_BYTES. Each try of APPLY_IMAGE_ATTEMPTS in turn (captureElementImage fits
+ * the pixel ratio to one canvas); null when none works: the application goes without it.
  */
 export async function captureProfileJpeg(element: HTMLElement): Promise<Blob | null> {
-  // A failed measure is never a reason to send no image: three columns then.
-  const columns = await resumeColumns(element).catch(() => RESUME_COLUMNS[1])
-  const layout = { ...resumeLayout(element, columns), settleMs: 0 }
   for (const attempt of APPLY_IMAGE_ATTEMPTS) {
     try {
-      const blob = dataUrlToBlob(await captureElementImage(element, { ...attempt, ...layout }))
+      const blob = dataUrlToBlob(await captureElementImage(element, { ...attempt, settleMs: 0 }))
       if (blob.type === 'image/jpeg' && blob.size > 0 && blob.size <= MAX_PROFILE_IMAGE_BYTES) return blob
     } catch (error) {
       console.error('[Apply] profile image try failed', error)

@@ -11,6 +11,7 @@ import InfoItemSelectionModal from "@/components/modals/InfoItemSelectionModal";
 import { LANGUAGES, CULTURAL_BACKGROUNDS, RELIGIONS, INTERESTS } from "@/constants/moreInfoOptions";
 import type { RatesView } from "@remonta/api-contract";
 import { formatRate, RATE_ROWS, savedRates } from "@/lib/rates";
+import { categoryLabel as formatCategoryName, experienceAreaName, formatTime, jobYears } from "@/features/worker/resume";
 
 interface WorkerProfileViewProps {
   profile: any;
@@ -111,48 +112,7 @@ export default function WorkerProfileView({
     }));
   };
 
-  // Compute years of experience from jobHistory
-  const computeYearsOfExperience = () => {
-    if (!additionalInfo?.jobHistory) {
-      return [];
-    }
-
-    const jobHistory = Array.isArray(additionalInfo.jobHistory)
-      ? additionalInfo.jobHistory
-      : [];
-
-    // Map month names to numbers
-    const monthMap: { [key: string]: number } = {
-      'January': 0, 'February': 1, 'March': 2, 'April': 3,
-      'May': 4, 'June': 5, 'July': 6, 'August': 7,
-      'September': 8, 'October': 9, 'November': 10, 'December': 11
-    };
-
-    return jobHistory.map((job: any) => {
-      const startYear = job.startYear ? parseInt(job.startYear) : null;
-      const startMonth = job.startMonth ? monthMap[job.startMonth] : 0;
-      const endYear = job.endYear ? parseInt(job.endYear) : null;
-      const endMonth = job.endMonth ? monthMap[job.endMonth] : 11;
-
-      if (!startYear) return null;
-
-      const startDate = new Date(startYear, startMonth || 0, 1);
-      const endDate = endYear
-        ? new Date(endYear, endMonth || 11, 1)
-        : new Date();
-
-      const years = (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
-      const roundedYears = Math.max(0, Math.round(years * 10) / 10);
-
-      return {
-        jobTitle: job.jobTitle || 'Position',
-        company: job.economy || job.company || '',
-        years: roundedYears,
-      };
-    }).filter(Boolean);
-  };
-
-  const yearsOfExperience = computeYearsOfExperience();
+  const yearsOfExperience = jobYears(Array.isArray(additionalInfo?.jobHistory) ? additionalInfo.jobHistory : []);
 
   // Filter valid qualifications (those that are approved)
   const validQualifications = qualifications.filter(
@@ -163,20 +123,6 @@ export default function WorkerProfileView({
   const servicesWithSubcategories = services.filter(
     service => service.subcategories && service.subcategories.length > 0 && service.categoryName !== 'Therapeutic Supports'
   );
-
-  // Transform category names to cleaner display names
-  const formatCategoryName = (categoryName: string): string => {
-    const categoryNameMap: Record<string, string> = {
-      "Support Worker": "Support Work",
-      "Nursing Services": "Nursing",
-      "Cleaning Services": "Cleaning",
-      "Therapeutic Supports": "Therapeutic",
-      "Home Modifications": "Home Modifications",
-      "Fitness and Rehabilitation": "Fitness & Rehabilitation",
-      "Home and Yard Maintenance": "Home & Yard Maintenance",
-    };
-    return categoryNameMap[categoryName] || categoryName;
-  };
 
   // Admin and client views show only the sections with something in them (user, 2026-11-19); the admin's edit mode
   // shows them all, so an empty one can be filled, and the worker's own preview keeps its "not added yet" prompts.
@@ -312,20 +258,7 @@ export default function WorkerProfileView({
               /* Experience Categories (real data) */
               <div className="space-y-4">
                 {Object.entries(additionalInfo?.experience ?? {}).map(([categoryId, experienceData]: [string, any]) => {
-                  // Map experience category IDs to display names
-                  const experienceCategoryNames: { [key: string]: string } = {
-                    "aged-care": "Aged care",
-                    "chronic-medical": "Chronic medical conditions",
-                    "disability": "Disability",
-                    "mental-health": "Mental health",
-                    "working-with-children": "Working with Children",
-                  };
-
-                  // Find the category name from services, or use the mapping, or fallback to formatted ID
-                  const categoryService = services?.find(s => s.categoryId === categoryId);
-                  const categoryName = categoryService?.categoryName
-                    || experienceCategoryNames[categoryId]
-                    || categoryId.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+                  const categoryName = experienceAreaName(categoryId, services);
 
                   // Skip if experienceData is not valid
                   if (!experienceData || typeof experienceData !== 'object') {
@@ -891,15 +824,6 @@ export default function WorkerProfileView({
                 {Object.entries((additionalInfo?.availability ?? {}) as Record<string, { startTime: string; endTime: string } | Array<{ startTime: string; endTime: string }>>).map(([day, timeSlots]) => {
                   // Format day name (MONDAY -> Monday)
                   const dayName = day.charAt(0) + day.slice(1).toLowerCase();
-
-                  // Format times (24hr to 12hr)
-                  const formatTime = (time: string) => {
-                    const [hours, minutes] = time.split(':');
-                    const hour = parseInt(hours);
-                    const ampm = hour >= 12 ? 'pm' : 'am';
-                    const displayHour = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour;
-                    return `${displayHour}${minutes !== '00' ? ':' + minutes : ''}${ampm}`;
-                  };
 
                   // Handle both single object and array of objects
                   const slotsArray = Array.isArray(timeSlots) ? timeSlots : [timeSlots];
