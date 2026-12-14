@@ -4,7 +4,7 @@
 - **Project**: Remonta marketplace monorepo (`apps/app`, `apps/web`, `apps/api`, `packages/*`, `infra/`)
 - **Project Type**: Brownfield
 - **Current Cycle**: `document-expiry` (opened 2026-12-14, record branch `aidlc/document-expiry`): Claude reads the expiry date of a worker's uploaded compliance document and stores it in `verification_requirements."expiresAt"`.
-- **Current Stage**: INCEPTION: inventory `inception/reverse-engineering/document-expiry-inventory.md`; requirements R1-R7, D1-D4 decided (all dated types incl. identity; safe write + flag; police check empty; service documents in scope), O5 backfill scope open; draft plan U1 `expiry-extract-api`, U2 `expiry-backfill`, U3 `expiry-admin-app`.
+- **Current Stage**: INCEPTION: inventory `inception/reverse-engineering/document-expiry-inventory.md`; requirements R1-R7, D1-D4 decided (all dated types incl. identity; safe write + flag; police check empty; service documents in scope), O5 backfill scope open; plan U1 `expiry-extract-api`, U2 `expiry-backfill`, U3 `expiry-admin-app`. **U1 built** (`feat/expiry-extract-api` `722f568`, pushed; PR pending; merges only after both `ANTHROPIC_API_KEY` secrets exist: `construction/u1-expiry-extract-api/notes.md`).
 
 ## Previous cycles (archived, read-only)
 
