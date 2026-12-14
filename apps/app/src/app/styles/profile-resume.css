@@ -9,6 +9,8 @@
   color: #1f2937;
   font-family: 'Poppins', sans-serif;
   box-sizing: border-box;
+  /* A word longer than its line (a pasted link, a run of letters) breaks rather than running off the page */
+  overflow-wrap: anywhere;
 }
 .resume-page *,
 .resume-page *::before,
@@ -85,6 +87,7 @@
   gap: 12px;
 }
 .resume-chip {
+  max-width: 100%;
   padding: 8px 20px;
   border: 2px solid rgba(255, 255, 255, 0.7);
   border-radius: 999px;
@@ -125,7 +128,8 @@
 }
 .resume-row {
   display: grid;
-  grid-template-columns: 200px 1fr;
+  /* minmax(0, ...): the text column keeps its share; a long word never widens it past the page */
+  grid-template-columns: 200px minmax(0, 1fr);
   gap: 28px;
 }
 .resume-row + .resume-row {
