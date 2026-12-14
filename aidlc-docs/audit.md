@@ -6520,3 +6520,11 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **AI Response:** `fix/apply-image-polish` `092d08b`: WorkerProfileView `flatExperience` (Apply dialog only: areas open, no arrow, no box); the api names the n8n file after the worker (`imageFileNameOf`). The app part goes live at merge; the file name after the api promotion.
 **User Input (2026-12-13):** "merged" (#186; staging 36347a7) ... "Lastly this is a quick update. In the My Profile folder, can you not store the pages to the Personal Information, Professional Information, and Additional Information folder? so the lists should be on the My profile only"
 **AI Response:** `fix/profile-menu-flat` `73b79c5`: My Profile's 18 pages listed directly in the sidebar and on the My Profile page; the sub-group code removed. App-only.
+
+**AI action (2026-12-13/14, outside the record until now):** merged after #186: #187 (`fix/profile-menu-flat`), #188-#193 (`fix/apply-image-desktop`, `fix/apply-image-unique-services`, `fix/apply-image-resume` x3, `fix/resume-cultural-background`): the Apply image as a one-page resume. `origin/main` = `5d331fc`.
+
+## 2026-12-14: cycle apply-profile-image closed
+**User Input**: "start ai dlc"
+**AI Response**: apply-profile-image was still open (U1/U2 live and verified, #186-#193 merged, #187-#193 unrecorded, the api promotion of `36347a7` for the worker-named file unconfirmed); proposed closing it and asked for the new cycle's topic.
+**User Input**: "close it, start new"
+**AI Response**: Closed: inception and construction moved to `archive/apply-profile-image/`, README and `aidlc-state-at-close.md` written; state set to between cycles; follow-ups 55 (promote the api `36347a7`+ for the worker-named file, then the rollback rows) and 56 (delete held `feat/apply-profile-image`; retention job to apply after 90 days). Asked for the new cycle's topic.

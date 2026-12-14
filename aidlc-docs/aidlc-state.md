@@ -3,8 +3,8 @@
 ## Project Information
 - **Project**: Remonta marketplace monorepo (`apps/app`, `apps/web`, `apps/api`, `packages/*`, `infra/`)
 - **Project Type**: Brownfield
-- **Current Cycle**: `apply-profile-image` (opened 2026-12-13, record branch `aidlc/apply-profile-image`): on the dashboard Apply, a JPEG of the worker's profile goes to n8n.
-- **Current Stage**: INCEPTION revised (D7 browser-only image, D8 apply on `apps/api` + outbox): U1 `apply-api`, U2 `apply-app`; D9 90 days, D10 30/h; U1 `apply-api` merged (#184, `00293a5`), on staging, load run 2 PASS; prod promotion pending. U2 `apply-app` built (`feat/apply-app` `0babcf0`, pushed; PR pending; merges only after n8n multipart + the api promotion: `construction/u2-apply-app/notes.md`). The first build `a196c07` held. Plan `inception/plans/execution-plan.md` (U1 `apply-image`, app only).
+- **Current Cycle**: none. `apply-profile-image` closed 2026-12-14 (`aidlc-docs/archive/apply-profile-image/`).
+- **Current Stage**: between cycles; the next cycle's topic is being chosen by the user.
 
 ## Previous cycles (archived, read-only)
 
@@ -29,11 +29,17 @@
 | Document history (U1 `history-api`, U2 `history-app`) | `aidlc-docs/archive/document-history/` | Closed 2026-11-11; #162-#163 live (api prod image `e73524c`, previous `1e4d74e`; app `main` `3cb3206`); #164 (client dashboard relationship field) outside the goal, app/web `main` `1f8d27f` |
 | Sign-up ABN and agreement (U1 `agreement-api`, U2 `agreement-app`; + worker rates, admin dashboard, auth fixes) | `aidlc-docs/archive/signup-abn-agreement/` | Closed 2026-11-20; #165-#172 live (api prod image `626dd09`, previous `bbeec8e`; app/web `main` `dfa4b49`); U3 not built (follow-up 49) |
 | Worker terms (inception only) | `aidlc-docs/archive/worker-terms/` | Closed 2026-12-13, not built; the /terms and /code-of-conduct pages live outside it (#183, `e618851`); the in-app acceptance is follow-up 54 |
+| Apply profile image (U1 `apply-api`, U2 `apply-app`; the resume image) | `aidlc-docs/archive/apply-profile-image/` | Closed 2026-12-14; #184-#193 live (api prod `00293a5` = `remonta-api-00036-hjn`, app/web `main` `5d331fc`); verified by the user; the worker-named file needs api `36347a7`+ (follow-up 55) |
 
 `aidlc-docs/audit.md` is the single append-only audit trail across cycles; never rewrite it.
 
 ## What is live (carry forward -- facts the next cycle builds on)
 
+- **Apply with a profile image** (2026-12-13/14): the dashboard Apply dialog draws a one-page resume JPEG in the
+  browser (1200 px, desktop layout on any device), stages it by the document ticket and calls `applyForJob` on
+  `apps/api`; the outbox posts it multipart to `N8N_JOB_APPLY_WEBHOOK_URL` (Secret Manager; staging `off`). 30 applies/h
+  per worker; images kept 90 days (retention job, report mode). No server fallback image (D7). Archive
+  `archive/apply-profile-image/`.
 - **Sign-up ABN + agreement, worker rates, auth** (2026-11-20): the sign-up opens with the ABN notice and ends with the
   Contractor Agreement (PDF by ticket, `agreementUploadId`; one service). `worker_rates` (one row per worker, cents;
   `GET/PUT /v1/worker/rates`, admin `GET /v1/admin/workers/:workerId/rates`, search `withRates`), shown to admins only.
@@ -209,6 +215,11 @@
     dashboard cards (ACTIVE only) and Suspended accounts lists SUSPENDED only.
 54. **Workers accept the Terms & Conditions in the app** (worker-terms, closed unbuilt 2026-12-13): version constant, sign-up
     tick box, acceptance rows, dashboard dialog, admin view; open O2, O4, O5. Drafts in `archive/worker-terms/inception/`.
+55. **Promote the api for the worker-named Apply file** (apply-profile-image): `imageFileNameOf` (#186) runs on staging
+    `36347a7`; production was last recorded at `00293a5`. Confirm or dispatch deploy-api prod with a full sha at or after
+    `36347a7`, then re-record the CLAUDE.md rollback rows.
+56. **Apply leftovers**: delete the held branch `feat/apply-profile-image` (`a196c07`); switch the image retention job
+    from report to apply once 90 days of reports look right.
 
 ## Workspace State
 - **Existing Code**: Yes
