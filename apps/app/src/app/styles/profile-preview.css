@@ -5,6 +5,8 @@
   --brand-secondary: #E8F5F3;
 }
 
+/* The phone layout (the 768px rules below) is left out under .profile-preview-desktop and .downloading (the images:
+   the dashboard Apply, lib/profileImage.ts, and the admin downloads), so one made on a phone has the desktop layout. */
 .profile-preview-page {
   background-color: #f9fafb;
   width: 100%;
@@ -289,7 +291,7 @@
 }
 
 @media (max-width: 768px) {
-  .profile-preview-grid {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-grid {
     /* Keep grid but single column */
     display: grid;
     grid-template-columns: 1fr;
@@ -298,22 +300,22 @@
   }
 
   /* Make column wrappers transparent so sections become direct grid children */
-  .profile-preview-column {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-column {
     display: contents !important;
   }
 
   /* About Me goes to row 1 */
-  .about-me-section {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .about-me-section {
     grid-row: 1;
   }
 
   /* Services Offered goes to row 2 */
-  .services-offered-section {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .services-offered-section {
     grid-row: 2;
   }
 
   /* All other sections auto-place starting from row 3 */
-  .profile-preview-section:not(.about-me-section):not(.services-offered-section) {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-section:not(.about-me-section):not(.services-offered-section) {
     grid-row: auto;
   }
 }
@@ -587,56 +589,56 @@
 
 /* Responsive */
 @media (max-width: 768px) {
-  .profile-preview-header-content {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-header-content {
     flex-direction: column;
     text-align: center;
   }
 
-  .profile-preview-avatar {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-avatar {
     width: 120px;
     height: 120px;
   }
 
-  .profile-preview-name {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-name {
     font-size: 24px;
   }
 
-  .profile-preview-ndis-badge {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-ndis-badge {
     font-size: 12px;
   }
 
-  .profile-preview-section-title {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-section-title {
     font-size: 22px;
   }
 
-  .profile-preview-subsection-title {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-subsection-title {
     font-size: 18px;
   }
 
-  .profile-preview-edit-link {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-edit-link {
     position: static;
     margin-top: 12px;
   }
 
-  .profile-preview-content {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-content {
     padding: 32px 16px;
   }
 
-  .profile-preview-banner-content {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-banner-content {
     padding: 0 16px;
   }
 
-  .profile-preview-back-button {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-back-button {
     padding: 8px 16px;
   }
 
   /* Ensure bio text wraps properly on mobile */
-  .profile-preview-text {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-text {
     max-width: 100%;
     overflow-x: hidden;
   }
 
-  .profile-preview-section {
+  .profile-preview-page:not(.profile-preview-desktop):not(.downloading) .profile-preview-section {
     max-width: 100%;
     overflow-x: hidden;
   }
