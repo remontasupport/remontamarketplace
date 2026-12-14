@@ -36,3 +36,18 @@ Inventory: `../reverse-engineering/document-expiry-inventory.md`. The column exi
 - **O5 Backfill scope.** All existing documents, or only those with `expiresAt` empty? (The user runs a read-only
   count on production first; the assistant may not read production data.)
 - **O6 Service qualification documents** (certificates under services): include them in this cycle, or compliance only?
+
+## Decisions (user, 2026-12-14)
+
+- **D1 (O1)** Every document type that carries an expiry may be sent, identity documents included (passport,
+  driver's licence, visa / right to work, Medicare, WWCC, NDIS screening, certificates). Types without an expiry are
+  never sent (R3). The privacy policy should name Anthropic as a processor (to confirm with the user's policy owner).
+- **D2 (O2 + O3)** Safe write + flag: `expiresAt` is written only when it is empty, the read is high confidence and the
+  date is in the future. A past date, a low-confidence read, or a date different from the one the worker typed is kept
+  in `metadata.expiryExtraction` with `outcome = FLAGGED` for an admin; the worker's typed date is never overwritten.
+- **D3 (O4)** Police check: no expiry; not sent to Claude.
+- **D4 (O6)** Service qualification documents are in scope as well (their own confirm entry in
+  `service-documents.ts`; the same reader and handler).
+
+Still open: **O5** backfill scope (all documents or only those with `expiresAt` empty), after the user's read-only
+count on production.
