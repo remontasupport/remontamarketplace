@@ -6570,3 +6570,5 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **AI Response:** Advised against: one shared link would open every profile.
 **User Input (2026-12-16):** "That is fine, that is why I WILL create a code node to rumble the default key in n8n before saving to crm so that each worker now has different keys but still can open"
 **AI Response:** Agreed: one key, a different code per worker. Plan drafted: `inception/plans/u2-share-link-plan.md`.
+**User Input (2026-12-16):** "yes approved, but do not remove religion and cultural background"
+**AI Response:** U2 share-link-app built on `feat/share-link-permanent`; quality gate and build passed; committed, not pushed.

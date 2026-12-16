@@ -1,6 +1,6 @@
 # Plan: U2 `share-link-app` (a permanent share link, saved in Zoho by n8n)
 
-Draft 2026-12-16, waiting for approval. Starts after U1 (the layout) is merged. `apps/app` only; no database change.
+Approved 2026-12-16, except point 6. Starts after U1 (the layout) is merged. `apps/app` only; no database change.
 
 **Link:** `/share/profile/<worker_profiles.id>-<code>`, code = HMAC-SHA256(key, worker_profiles.id), lower-case hex.
 
@@ -15,7 +15,7 @@ Draft 2026-12-16, waiting for approval. Starts after U1 (the layout) is merged. 
 3. `/api/share/profile`: opens the new links; old 30-day links keep working until they expire.
 4. A worker whose account is not ACTIVE: the link does not open.
 5. The page asks search engines not to list it.
-6. Religion and cultural background are not read for the shared page (proposed default). The Apply image keeps them.
+6. ~~Religion and cultural background are not read for the shared page.~~ **Kept on the shared page** (user).
 7. The share dialog's wording: the 30-day text goes.
 
 Accepted: one worker's link cannot be cancelled alone; a new key breaks every saved link (n8n must rerun).
