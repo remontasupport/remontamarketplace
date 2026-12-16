@@ -11,6 +11,7 @@ const poppins = Poppins({
 export const metadata = {
   title: "Shared Profile - Remonta",
   description: "View shared worker profile",
+  robots: { index: false, follow: false },
 };
 
 export default function ShareLayout({

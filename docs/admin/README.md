@@ -262,3 +262,15 @@ street line, suburb, state, postcode, or null) and the bank account masked to th
 `.profile-card`, which is sent to clients. No client-facing route or page reads the home address
 (`src/lib/privacy.test.ts` checks every client-facing worker read selects named columns and none names it).
 
+## 6. The share link (`/share/profile/<token>`, share-link-app, 2026-12-16)
+
+One permanent link per worker, the same from the admin's **Share Profile** button and from n8n (which saves it in Zoho):
+
+- `<worker_profiles.id>-<code>`, code = HMAC-SHA256(key = `SHARE_LINK_KEY`, message = the id), lower-case hex (`lib/shareToken.ts`).
+- Check a build of it: key `example-key-do-not-use-0123456789abcdef`, id `cmexample0000abcd1234wxyz` gives
+  `680eaebf3037b13e9fbfa96468cef6c21fe3950ecbd14fd4494cee20ba70f19e`.
+- `SHARE_LINK_KEY`: 32+ characters, used for nothing else. Vercel `remonta-app`: Production = n8n's value, Preview = its
+  own. Missing or short: the button answers 503, no permanent link opens, and the log names the variable.
+- **Changing the key or the recipe breaks every link saved in Zoho** (n8n has to write them again). One worker's link
+  cannot be cancelled alone; it does not open while their account is not ACTIVE.
+- The links made before this (encrypted user id, 30 days) open until they expire.

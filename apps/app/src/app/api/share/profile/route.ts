@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyShareToken } from '@/lib/shareToken';
-import { fetchProfileByUserId } from '@/lib/profileData';
+import { fetchSharedProfile } from '@/lib/profileData';
 import { resumeContent } from '@/features/worker/resume';
 
 /**
@@ -9,20 +9,10 @@ import { resumeContent } from '@/features/worker/resume';
  */
 export async function GET(request: NextRequest) {
   try {
-    const searchParams = request.nextUrl.searchParams;
-    const token = searchParams.get('token');
+    // A missing token is an invalid one
+    const target = verifyShareToken(request.nextUrl.searchParams.get('token') ?? '');
 
-    if (!token) {
-      return NextResponse.json(
-        { success: false, error: 'Token is required' },
-        { status: 400 }
-      );
-    }
-
-    // Verify the token and get userId
-    const userId = await verifyShareToken(token);
-
-    if (!userId) {
+    if (!target) {
       return NextResponse.json(
         { success: false, error: 'Invalid or expired token' },
         { status: 401 }
@@ -30,7 +20,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Fetch profile data using the utility function
-    const profileData = await fetchProfileByUserId(userId);
+    const profileData = await fetchSharedProfile(target);
 
     if (!profileData) {
       return NextResponse.json(
