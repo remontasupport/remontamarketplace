@@ -1,9 +1,10 @@
-// The read behind the public share link (GET /api/share/profile): only what the resume prints (features/worker/resume.ts).
+// The read behind the public share link (/p/<name>-<code>): only what the resume prints (features/worker/resume.ts).
 // Not a server action, so no browser can call it with a user id of its choosing.
 import { authPrisma } from "@/lib/auth-prisma";
 import { readAllPromoted } from "@/lib/w1/read";
 import { HOME_PLACE_SELECT, homePlaceOf } from "@/lib/workerPlace";
 import type { ResumeSource } from "@/features/worker/resume";
+import { sharePath } from "@/lib/shareLink";
 import type { ShareTarget } from "@/lib/shareToken";
 
 /** A worker who has saved no additional info has no row for it. */
@@ -103,4 +104,13 @@ export async function fetchSharedProfile(target: ShareTarget): Promise<ResumeSou
     console.error('Error fetching shared profile:', error);
     return null;
   }
+}
+
+/** The short link of the worker a share link is for; null under the same rule as fetchSharedProfile. */
+export async function sharePathFor(target: ShareTarget): Promise<string | null> {
+  const worker = await authPrisma.workerProfile.findUnique({
+    where: { ...target, user: { status: 'ACTIVE' } },
+    select: { firstName: true, lastName: true, shareCode: true },
+  });
+  return worker && sharePath(worker);
 }

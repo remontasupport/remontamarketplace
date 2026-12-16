@@ -22,7 +22,7 @@ export default function ConditionalHeader() {
   }
 
   // Don't render header for shared profile pages (public access, clean view)
-  if (pathname?.startsWith('/share')) {
+  if (pathname?.startsWith('/p/')) {
     return null
   }
 
