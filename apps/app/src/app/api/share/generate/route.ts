@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth.config";
-import { authPrisma } from '@/lib/auth-prisma';
-import { shareTokenFor } from '@/lib/shareToken';
+import { sharePathFor } from '@/lib/profileData';
 import { UserRole } from '@/types/auth';
 
 /**
  * POST /api/share/generate
- * A worker's permanent share token (lib/shareToken.ts), from their user id
+ * The path of a worker's permanent share link (lib/shareLink.ts), from their user id
  * Requires admin authentication
  */
 export async function POST(request: NextRequest) {
@@ -32,31 +31,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const worker = await authPrisma.workerProfile.findUnique({ where: { userId }, select: { id: true } });
-    if (!worker) {
+    const path = await sharePathFor({ userId });
+    if (!path) {
       return NextResponse.json(
-        { success: false, error: 'Worker not found' },
+        { success: false, error: 'No active worker with this account' },
         { status: 404 }
-      );
-    }
-
-    const token = shareTokenFor(worker.id);
-    if (!token) {
-      return NextResponse.json(
-        { success: false, error: 'Share links are not set up' },
-        { status: 503 }
       );
     }
 
     return NextResponse.json({
       success: true,
-      token
+      path
     });
 
   } catch (error) {
-    console.error('Error generating share token:', error);
+    console.error('Error making a share link:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to generate token' },
+      { success: false, error: 'Failed to make the link' },
       { status: 500 }
     );
   }

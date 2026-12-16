@@ -340,9 +340,9 @@ model WorkerProfile {
   // from users.status (sign-in) and isPublished (Verify Compliance).
   isActivated Boolean @default(false)
 
-  // share-profile-resume U3 -- the random ending of the worker's short share link; the database makes it. @ignore until
-  // the column is on production: an app client that knows it would read it there first and fail every profile read.
-  shareCode String @unique @default(dbgenerated("\"right\"(replace((gen_random_uuid())::text, '-'::text, ''::text), 14)")) @ignore
+  // share-profile-resume U3 -- the random ending of the worker's short share link; the database makes it
+  // (apps/app lib/shareLink.ts; n8n reads it too and saves the link in Zoho).
+  shareCode String @unique @default(dbgenerated("\"right\"(replace((gen_random_uuid())::text, '-'::text, ''::text), 14)"))
 
   // worker-profile-api U2 (D8, FR-PI-04) — the private home address: a street line and a
   // suburb of ours. Never a client-facing column; never geocoded. Where the worker works

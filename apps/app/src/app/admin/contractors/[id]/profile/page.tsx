@@ -148,7 +148,7 @@ export default function AdminWorkerProfilePage({ params }: PageProps) {
     try {
       setIsGeneratingLink(true);
 
-      // The link is made server-side: the key never reaches the browser
+      // The worker's permanent short link
       const response = await fetch('/api/share/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -158,12 +158,12 @@ export default function AdminWorkerProfilePage({ params }: PageProps) {
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(data.error || 'Failed to generate token');
+        throw new Error(data.error || 'Failed to make the link');
       }
 
       // Create full URL
       const baseUrl = window.location.origin;
-      const fullShareLink = `${baseUrl}/share/profile/${data.token}`;
+      const fullShareLink = `${baseUrl}${data.path}`;
 
       setShareLink(fullShareLink);
       setShowShareModal(true);

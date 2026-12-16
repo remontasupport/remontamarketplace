@@ -1,28 +1,22 @@
-// The share link's token (/share/profile/<token>), permanent since 2026-12-16 (share-link-app):
-//   <worker_profiles.id>-<code>, code = HMAC-SHA256(SHARE_LINK_KEY, the id) in lower-case hex.
-// n8n builds the same link and saves it in Zoho, so the recipe and the key are a contract with it: change either and
-// every saved link stops opening. The id is public (the marketing site's worker list), the code is what opens a profile.
+// The long share links, /share/profile/<token>: none is made any more (the short ones replaced them on 2026-12-17,
+// lib/shareLink.ts), but those already sent or saved in Zoho still open.
+//   2026-12-16 to 17: <worker_profiles.id>-<HMAC-SHA256(SHARE_LINK_KEY, the id) in lower-case hex>, permanent
+//   before: an encrypted user id and expiry, 30 days
 import crypto from 'crypto';
 
-/** Who a share link is for, as a worker_profiles `where`: the links before 2026-12-16 carry the user id. */
-export type ShareTarget = { id: string } | { userId: string };
+/** Who a share link is for, as a worker_profiles `where`. */
+export type ShareTarget = { shareCode: string } | { id: string } | { userId: string };
 
 const MIN_KEY_LENGTH = 32;
 
-/** The code for a worker profile; null (and logged) without a usable key: no link is made and none opens. */
-function shareCode(workerProfileId: string): Buffer | null {
+/** The code for a worker profile; null (and logged) without a usable key: no such link opens. */
+function permanentCode(workerProfileId: string): Buffer | null {
   const key = process.env.SHARE_LINK_KEY?.trim() ?? '';
   if (key.length < MIN_KEY_LENGTH) {
-    console.error(`SHARE_LINK_KEY missing or shorter than ${MIN_KEY_LENGTH} characters; share links are off`);
+    console.error(`SHARE_LINK_KEY missing or shorter than ${MIN_KEY_LENGTH} characters; the long share links are off`);
     return null;
   }
   return crypto.createHmac('sha256', key).update(workerProfileId).digest();
-}
-
-/** A worker's share token: always the same one. Null without a usable SHARE_LINK_KEY. */
-export function shareTokenFor(workerProfileId: string): string | null {
-  const code = shareCode(workerProfileId);
-  return code && `${workerProfileId}-${code.toString('hex')}`;
 }
 
 /** Who a share token opens, or null: a wrong code, or an old token that is invalid or expired. */
@@ -34,12 +28,12 @@ function verifyPermanentToken(token: string): ShareTarget | null {
   const m = /^(.+)-([0-9a-f]{64})$/.exec(token);
   if (!m) return null;
   const id = m[1]!;
-  const expected = shareCode(id);
+  const expected = permanentCode(id);
   return expected && crypto.timingSafeEqual(Buffer.from(m[2]!, 'hex'), expected) ? { id } : null;
 }
 
-// ---- The links before 2026-12-16: an AES-256-GCM token of "userId|expiresAt", 30 days. None is made any more: remove
-// everything below once the last one has expired (30 days after this is in production).
+// ---- The links before 2026-12-16: an AES-256-GCM token of "userId|expiresAt", 30 days. Remove everything below once the
+// last one has expired (2027-01-15).
 const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 const SECRET_KEY = crypto
