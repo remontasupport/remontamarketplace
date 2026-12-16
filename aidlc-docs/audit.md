@@ -6582,3 +6582,5 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **AI Response:** An importable copy made outside the repository (a Crypto node "Share Code"; the key is pasted in n8n by the user).
 **User Input (2026-12-16):** "No2, the sharelink is mapped to the Profile Link"
 **AI Response:** Zoho `Profile_Link` now takes the share link in place of the admin link; no new field.
+**User Input (2026-12-16):** "merged!"
+**AI Response:** #195 live: `main` `cba2cf4c`, remonta-app deployment `QT7237N51w25smwkFMCWNE5QEr2b` (rollback: `3Wv2R6RuY59PfS2HrcWM7LZYAY6r`, #194). Production refuses an empty link, the id alone and a wrong code (401); noindex served. Open: the user's check of a real link (the Production key), the n8n workflow, the one-time fill of Profile_Link.
