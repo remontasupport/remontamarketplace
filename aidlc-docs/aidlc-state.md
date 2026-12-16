@@ -3,9 +3,9 @@
 ## Project Information
 - **Project**: Remonta marketplace monorepo (`apps/app`, `apps/web`, `apps/api`, `packages/*`, `infra/`)
 - **Project Type**: Brownfield
-- **Current Cycle**: `document-expiry` (opened 2026-12-14, record branch `aidlc/document-expiry`): Claude reads the expiry date of a worker's uploaded compliance document and stores it in `verification_requirements."expiresAt"`.
-- **Status: PARKED 2026-12-14** (user: waiting for the boss's approval of the Claude API subscription). Nothing merged, nothing deployed, no secret created, no PR opened. `feat/expiry-extract-api` `722f568` is pushed but **must not be merged** until the keys exist. **To resume:** (1) the user has approval and has done the Anthropic setup (platform.claude.com account, billing, monthly limit, workspaces staging + production, one API key each); (2) the agreed fix, not yet made: move the "carries an expiry" lists out of `domain/expiry-reading.ts` into a `hasExpiry` flag on `COMPLIANCE_DOCUMENTS` (`domain/compliance-documents.ts`) and `DOCUMENT_NAMES` (`domain/service-requirements.ts`), so a type is declared once; re-run the api quality gate; push only when the user says so; (3) the user creates `remonta-api[-staging]-ANTHROPIC_API_KEY`; (4) PR, CI, merge, the staging check, promotion (`construction/u1-expiry-extract-api/notes.md`); (5) O5 after the user's read-only count.
-- **Current Stage**: INCEPTION: inventory `inception/reverse-engineering/document-expiry-inventory.md`; requirements R1-R7, D1-D4 decided (all dated types incl. identity; safe write + flag; police check empty; service documents in scope), O5 backfill scope open; plan U1 `expiry-extract-api`, U2 `expiry-backfill`, U3 `expiry-admin-app`. **U1 built** (`feat/expiry-extract-api` `722f568`, pushed; PR pending; merges only after both `ANTHROPIC_API_KEY` secrets exist: `construction/u1-expiry-extract-api/notes.md`).
+- **Current Cycle**: `share-profile-resume` (opened 2026-12-16, record branch `aidlc/share-profile-resume`): the shared profile link shows the resume layout of the Apply image.
+- **Parked**: `document-expiry` (`aidlc-docs/archive/document-expiry/PARKED.md`: resume steps). `feat/expiry-extract-api` `722f568` must NOT be merged before both `ANTHROPIC_API_KEY` secrets exist.
+- **Current Stage**: INCEPTION: requirements and a one-unit plan drafted (`inception/requirements/requirements.md`, `inception/plans/execution-plan.md`); waiting on O1 (phones) and the approval. No code written.
 
 ## Previous cycles (archived, read-only)
 
@@ -31,6 +31,7 @@
 | Sign-up ABN and agreement (U1 `agreement-api`, U2 `agreement-app`; + worker rates, admin dashboard, auth fixes) | `aidlc-docs/archive/signup-abn-agreement/` | Closed 2026-11-20; #165-#172 live (api prod image `626dd09`, previous `bbeec8e`; app/web `main` `dfa4b49`); U3 not built (follow-up 49) |
 | Worker terms (inception only) | `aidlc-docs/archive/worker-terms/` | Closed 2026-12-13, not built; the /terms and /code-of-conduct pages live outside it (#183, `e618851`); the in-app acceptance is follow-up 54 |
 | Apply profile image (U1 `apply-api`, U2 `apply-app`; the resume image) | `aidlc-docs/archive/apply-profile-image/` | Closed 2026-12-14; #184-#193 live (api prod `00293a5` = `remonta-api-00036-hjn`, app/web `main` `5d331fc`); verified by the user; the worker-named file needs api `36347a7`+ (follow-up 55) |
+| Document expiry (U1 `expiry-extract-api` built, not merged) | `aidlc-docs/archive/document-expiry/` | **Parked 2026-12-14** (`PARKED.md`); nothing merged or deployed; waits for the Claude API subscription |
 
 `aidlc-docs/audit.md` is the single append-only audit trail across cycles; never rewrite it.
 

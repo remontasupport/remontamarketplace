@@ -6544,3 +6544,10 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **AI Response:** The Anthropic setup: Console account (platform.claude.com, separate from claude.ai), billing with prepaid credits, a monthly spend limit, workspaces staging + production, one API key each straight into Secret Manager (never in chat), the Data Processing Addendum for the privacy policy. Nothing pushed.
 **User Input (2026-12-14):** "can we park this feature for now? I need to ask permission to the boss about the subscription, save this to state in aidlc"
 **AI Response:** Cycle document-expiry PARKED: the state's resume steps (approval and Anthropic setup, the `hasExpiry` fix, the secrets, PR/merge/staging/promotion, O5). `feat/expiry-extract-api` `722f568` stays pushed without a PR and must not be merged before the keys exist.
+
+## 2026-12-16: cycle share-profile-resume opened
+
+**User Input (2026-12-16):** "start new aidlc"
+**AI Response:** Asked for the goal; listed open follow-ups (4/5/29, 50, 49/54, 12, 41). document-expiry stays parked.
+**User Input (2026-12-16):** "I want to change the layout of the share profile link on the dashboard. I want the layout the same with the image that when the worker applied for a job"
+**AI Response:** Cycle opened; document-expiry moved to the archive as parked. Inventory: the link is made on the admin dashboard (Share Profile) and opens `/share/profile/[token]`; the Apply image is `ProfileResume` + `resumeContent`. Requirements R1-R5 and one app-only unit drafted; O1 (phones) asked.

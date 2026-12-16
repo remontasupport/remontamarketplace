@@ -1,10 +1,14 @@
-# Execution plan: document-expiry (2026-12-14; D1-D4 decided, O5 open)
+# Plan: share-profile-resume
 
-| Unit | Branch | Content | Release |
-|---|---|---|---|
-| U1 `expiry-extract-api` | `feat/expiry-extract-api` | `@anthropic-ai/sdk` in apps/api; one adapter `ExpiryReader` (Claude, structured output, refusal and error handling; a fake for tests); outbox event `DocumentRecorded` written by `recordComplianceDocument` and the service-document confirm (D4); handler reads the bucket object (HEIC converted), calls the reader, writes `metadata.expiryExtraction` and `expiresAt` per O2/O3; `EXPIRY_EXTRACTION` mode, daily cap; docs `docs/worker/README.md` | Secrets first (`ANTHROPIC_API_KEY`, staging `report`); merge -> staging check on test uploads; promote |
-| U2 `expiry-backfill` | same or `feat/expiry-backfill` | `pnpm --filter @remonta/api backfill:expiry` (dry run, `--apply`, `--report=`), paced, the same reader | Run on staging copy, then production by the user |
-| U3 `expiry-admin-app` | `feat/expiry-admin-app` | the admin compliance page shows the date's source and confidence and the flagged reads; the old Next.js update-expiry route moves to an apps/api contract entry (audited) | After U1 is promoted |
+One unit, `share-resume-app`, branch `feat/share-profile-resume` from `main`. `apps/app` only: no api, database or
+environment change. Rollback = Vercel promote.
 
-Reuse: the outbox and its retry/bulkhead (`job-apply-webhook.ts`), the bucket read (`service-documents.ts`), the
-image conversion (`photo-process.ts`), the backfill pattern (`backfill:onboarding`). No new table.
+1. `lib/profileData.ts`: correct the stale types; `app/api/share/profile/route.ts` returns `resumeContent(...)`.
+2. `app/share/profile/[token]/page.tsx`: `ProfileResume` in place of the header and `WorkerProfileView`.
+3. `profile-resume.css`: screen rules under a wrapper class used only by the shared page.
+4. Tests: a worker with no additional info; the response carries no full last name.
+
+Reused: `ProfileResume`, `resumeContent`, `fetchProfileByUserId`, `verifyShareToken`. Nothing new is shared.
+
+Checks: app quality gate, turbo build; on the preview a generated link on a computer and a phone, an invalid link, and
+one Apply image compared with before.
