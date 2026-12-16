@@ -3,10 +3,9 @@
 ## Project Information
 - **Project**: Remonta marketplace monorepo (`apps/app`, `apps/web`, `apps/api`, `packages/*`, `infra/`)
 - **Project Type**: Brownfield
-- **Current Cycle**: `share-profile-resume` (opened 2026-12-16, record branch `aidlc/share-profile-resume`): the shared profile link shows the resume layout of the Apply image.
-- **In progress**: U3 `share-code-column` then U4 `share-short-link`, built locally; strict release order in `construction/share-short-link/notes.md` (U4 must not merge before the column is on production).
+- **Current Cycle**: none. `share-profile-resume` closed 2026-12-17 (`aidlc-docs/archive/share-profile-resume/`). A new cycle branches its record from `aidlc/share-profile-resume`.
 - **Parked**: `document-expiry` (`aidlc-docs/archive/document-expiry/PARKED.md`: resume steps). `feat/expiry-extract-api` `722f568` must NOT be merged before both `ANTHROPIC_API_KEY` secrets exist.
-- **Current Stage**: CONSTRUCTION: unit `share-resume-app` built on `feat/share-profile-resume` (`construction/share-resume-app/notes.md`), local only; pushed; next: PR, the preview check, merge. U2 `share-link-app` (permanent link for Zoho) live 2026-12-16 (#194, #195, `main` `cba2cf4c`); open: a real production link checked, the n8n workflow on, the one-time Profile_Link fill, the old-token code removed after 2027-01-15; release order in `construction/share-link-app/notes.md`.
+- **Current Stage**: between cycles.
 
 ## Previous cycles (archived, read-only)
 
@@ -33,6 +32,7 @@
 | Worker terms (inception only) | `aidlc-docs/archive/worker-terms/` | Closed 2026-12-13, not built; the /terms and /code-of-conduct pages live outside it (#183, `e618851`); the in-app acceptance is follow-up 54 |
 | Apply profile image (U1 `apply-api`, U2 `apply-app`; the resume image) | `aidlc-docs/archive/apply-profile-image/` | Closed 2026-12-14; #184-#193 live (api prod `00293a5` = `remonta-api-00036-hjn`, app/web `main` `5d331fc`); verified by the user; the worker-named file needs api `36347a7`+ (follow-up 55) |
 | Document expiry (U1 `expiry-extract-api` built, not merged) | `aidlc-docs/archive/document-expiry/` | **Parked 2026-12-14** (`PARKED.md`); nothing merged or deployed; waits for the Claude API subscription |
+| Share profile link (U1 resume layout, U2 permanent link, U3 `shareCode` column, U4 short link) | `aidlc-docs/archive/share-profile-resume/` | Closed 2026-12-17; #194-#197 live (api prod image `e8a9d8e`, app/web `main` `5b6801f`); n8n writes the short link to Zoho `Profile_Link`; confirmed by the user |
 
 `aidlc-docs/audit.md` is the single append-only audit trail across cycles; never rewrite it.
 
@@ -218,11 +218,15 @@
     dashboard cards (ACTIVE only) and Suspended accounts lists SUSPENDED only.
 54. **Workers accept the Terms & Conditions in the app** (worker-terms, closed unbuilt 2026-12-13): version constant, sign-up
     tick box, acceptance rows, dashboard dialog, admin view; open O2, O4, O5. Drafts in `archive/worker-terms/inception/`.
-55. **Promote the api for the worker-named Apply file** (apply-profile-image): `imageFileNameOf` (#186) runs on staging
-    `36347a7`; production was last recorded at `00293a5`. Confirm or dispatch deploy-api prod with a full sha at or after
-    `36347a7`, then re-record the CLAUDE.md rollback rows.
+55. ~~**Promote the api for the worker-named Apply file**~~ done: the production image `e8a9d8e` (2026-12-17) includes `36347a7`.
 56. **Apply leftovers**: delete the held branch `feat/apply-profile-image` (`a196c07`); switch the image retention job
     from report to apply once 90 days of reports look right.
+57. **Old share links, clean-up**: after 2027-01-15 remove the 30-day token code (`lib/shareToken.ts`, `verifyExpiringToken`); once no
+    Zoho record or sent message uses a long permanent link (2026-12-16 to 17), remove the rest, the redirect page and `SHARE_LINK_KEY`.
+58. **Zoho field `Profile`** (Workers, rich text, created 2026-12-17): unused; the user deletes it once the new sync is on.
+59. **The public worker list returns full last names** (`GET /v1/public/workers`, also the ids): the share page shows an initial only.
+60. **The n8n sync misses services-only and languages-only changes**: its query watches `worker_profiles` and the HOME location only.
+61. **No admin button to cancel a worker's share link**: today an SQL update (docs/admin/README.md section 6).
 
 ## Workspace State
 - **Existing Code**: Yes

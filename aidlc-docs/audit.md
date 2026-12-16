@@ -6603,3 +6603,5 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **AI Response:** Live: `main` `5b6801fe`, remonta-app `7ajVGefcFUqG4oFdHFPdYkw84Uwb` (rollback `QT7237N51w25smwkFMCWNE5QEr2b`, #195). A saved long link leads to the short one; invalid codes refused. Both n8n workflow files updated to read `shareCode` (no key).
 **User Input (2026-12-17):** "It works, I think we don't need the new field anymore, can you only map it to the Profile link filed which is url? update the 2 json"
 **AI Response:** Both n8n files write `Profile_Link` only; the Zoho `Profile` field is unused and can be deleted by the user.
+**User Input (2026-12-17):** "I think all good. you can close this cycle already"
+**AI Response:** Cycle share-profile-resume closed and archived; follow-ups 57-61 added, 55 done. CLAUDE.md rollback rows re-recorded on `docs/rollback-rows-2026-12-17`.
