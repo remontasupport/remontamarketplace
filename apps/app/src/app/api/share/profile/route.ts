@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyShareToken } from '@/lib/shareToken';
 import { fetchProfileByUserId } from '@/lib/profileData';
+import { resumeContent } from '@/features/worker/resume';
 
 /**
  * GET /api/share/profile?token=xxx
- * Fetch profile data using a share token
+ * The resume behind a share token: only what the page prints (the last name is an initial).
  */
 export async function GET(request: NextRequest) {
   try {
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: profileData
+      data: resumeContent(profileData)
     });
 
   } catch (error) {

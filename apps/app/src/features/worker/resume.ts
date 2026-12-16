@@ -1,11 +1,16 @@
-// The dashboard Apply's image as a resume (apply-profile-image, 2026-12-14): the worker's profile preview turned into
-// what components/profile/ProfileResume.tsx prints. No React here. The wording rules the profile page uses too
+// The worker's profile as a resume (apply-profile-image, 2026-12-14): the profile turned into what
+// components/profile/ProfileResume.tsx prints, for the dashboard Apply's image and the shared profile link. No React here. The wording rules the profile page uses too
 // (category and experience names, years per job, times, the roles line) live here once.
 import type { ProfilePreview } from "./preview";
 
-type Profile = ProfilePreview["profile"];
 type Service = ProfilePreview["services"][number];
-type Info = ProfilePreview["additionalInfo"];
+
+/** What the resume reads of a profile: a worker's own preview has all of it, and the share link's read is only this. */
+export interface ResumeSource {
+  profile: Omit<ProfilePreview["profile"], "mobile">;
+  services: ReadonlyArray<Service>;
+  additionalInfo: Omit<ProfilePreview["additionalInfo"], "workPreferences">;
+}
 
 const CATEGORY_NAMES: Record<string, string> = {
   "Support Worker": "Support Work",
@@ -101,7 +106,7 @@ const dayName = (day: string) => day.charAt(0).toUpperCase() + day.slice(1).toLo
 const monthYear = (month: string, year: string) => (month && year ? `${month.slice(0, 3)} ${year}` : year);
 
 /** The resume of a profile preview: only what has something in it (an empty list or text prints nothing). */
-export function resumeContent({ profile, services, additionalInfo: info }: { profile: Profile; services: ReadonlyArray<Service>; additionalInfo: Info }): ResumeContent {
+export function resumeContent({ profile, services, additionalInfo: info }: ResumeSource): ResumeContent {
   const place = [profile.city, [profile.state, profile.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const details = [
     place && { label: "Location", value: place },
