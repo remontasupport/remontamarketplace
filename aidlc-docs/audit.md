@@ -6551,3 +6551,5 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **AI Response:** Asked for the goal; listed open follow-ups (4/5/29, 50, 49/54, 12, 41). document-expiry stays parked.
 **User Input (2026-12-16):** "I want to change the layout of the share profile link on the dashboard. I want the layout the same with the image that when the worker applied for a job"
 **AI Response:** Cycle opened; document-expiry moved to the archive as parked. Inventory: the link is made on the admin dashboard (Share Profile) and opens `/share/profile/[token]`; the Apply image is `ProfileResume` + `resumeContent`. Requirements R1-R5 and one app-only unit drafted; O1 (phones) asked.
+**User Input (2026-12-16):** "yes approved, stack it in one column on phones"
+**AI Response:** Plan approved, O1 = stack. Unit share-resume-app built on `feat/share-profile-resume`; quality gate and build passed; committed, not pushed. Asked to push for the preview.

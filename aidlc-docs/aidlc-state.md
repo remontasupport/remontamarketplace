@@ -5,7 +5,7 @@
 - **Project Type**: Brownfield
 - **Current Cycle**: `share-profile-resume` (opened 2026-12-16, record branch `aidlc/share-profile-resume`): the shared profile link shows the resume layout of the Apply image.
 - **Parked**: `document-expiry` (`aidlc-docs/archive/document-expiry/PARKED.md`: resume steps). `feat/expiry-extract-api` `722f568` must NOT be merged before both `ANTHROPIC_API_KEY` secrets exist.
-- **Current Stage**: INCEPTION: requirements and a one-unit plan drafted (`inception/requirements/requirements.md`, `inception/plans/execution-plan.md`); waiting on O1 (phones) and the approval. No code written.
+- **Current Stage**: CONSTRUCTION: unit `share-resume-app` built on `feat/share-profile-resume` (`construction/share-resume-app/notes.md`), local only; next: push, PR, the preview check, merge.
 
 ## Previous cycles (archived, read-only)
 

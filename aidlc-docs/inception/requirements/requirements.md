@@ -31,6 +31,6 @@ The page opened from a **Share Profile** link has the same layout as the resume 
 Unchanged: the button, the token, the 30 days, existing links (they show the new layout), the loading and invalid-link
 screens, the admin page and its PDF/JPEG downloads, the worker's own preview.
 
-## Open
+## Decisions (user, 2026-12-16)
 
-- **O1 Phones**: stack into one column at a readable size (recommended), or the exact page scaled down to fit.
+- R1-R5 approved. **O1 phones: stack into one column.**
