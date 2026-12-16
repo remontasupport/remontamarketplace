@@ -6584,3 +6584,14 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **AI Response:** Zoho `Profile_Link` now takes the share link in place of the admin link; no new field.
 **User Input (2026-12-16):** "merged!"
 **AI Response:** #195 live: `main` `cba2cf4c`, remonta-app deployment `QT7237N51w25smwkFMCWNE5QEr2b` (rollback: `3Wv2R6RuY59PfS2HrcWM7LZYAY6r`, #194). Production refuses an empty link, the id alone and a wrong code (401); noindex served. Open: the user's check of a real link (the Production key), the n8n workflow, the one-time fill of Profile_Link.
+
+## 2026-12-17: share-profile-resume, the short link
+
+**AI action (2026-12-16):** the Zoho rich text field `Profile` (Workers) created on the user's approval; the sync workflow fills it; a second workflow updates links by a list of emails. The user's test saved and opened.
+**User Input:** "Perfect! Now I want to update all the workers link, can you create me a workflow that I can use? ..." (by email; one missing in Zoho must not stop the rest)
+**User Input:** "hmm so if the worker updates their profile in platform, will it updates the shared link as well?"
+**User Input:** "perfect. Delete now the n8n scripts files" (then stopped by the user; nothing deleted)
+**User Input:** "There is still a problem claude, so our team will share the link to the client but when they copied the rich text, it wont open the link, we should copy the actual link which is too long, is there other way to shorten this? I don't want the client to think that it is a scam or whatnot"
+**AI Response:** Proposed a short link with the worker's name, a database column and a link preview.
+**User Input:** "Yes but do we need to change n8n as well?"
+**AI Response:** Yes, simpler (no key). U3 and U4 built locally; release order in `construction/share-short-link/notes.md`.
