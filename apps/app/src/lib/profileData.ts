@@ -4,6 +4,7 @@ import { authPrisma } from "@/lib/auth-prisma";
 import { readAllPromoted } from "@/lib/w1/read";
 import { HOME_PLACE_SELECT, homePlaceOf } from "@/lib/workerPlace";
 import type { ResumeSource } from "@/features/worker/resume";
+import type { ShareTarget } from "@/lib/shareToken";
 
 /** A worker who has saved no additional info has no row for it. */
 const NO_INFO = {
@@ -11,12 +12,14 @@ const NO_INFO = {
   funFact: null, personality: null, nonSmoker: null, petFriendly: null,
 };
 
-export async function fetchProfileByUserId(userId: string): Promise<ResumeSource | null> {
+/** The profile a share link opens; null when there is none or the account is not active (a suspended worker). */
+export async function fetchSharedProfile(target: ShareTarget): Promise<ResumeSource | null> {
   try {
     // Fetch worker profile with related data
     const workerProfile = await authPrisma.workerProfile.findUnique({
       where: {
-        userId: userId,
+        ...target,
+        user: { status: 'ACTIVE' },
       },
       select: {
         id: true,
@@ -97,7 +100,7 @@ export async function fetchProfileByUserId(userId: string): Promise<ResumeSource
       },
     };
   } catch (error) {
-    console.error('Error fetching profile by userId:', error);
+    console.error('Error fetching shared profile:', error);
     return null;
   }
 }

@@ -148,11 +148,11 @@ export default function AdminWorkerProfilePage({ params }: PageProps) {
     try {
       setIsGeneratingLink(true);
 
-      // Call API to generate JWT token server-side
+      // The link is made server-side: the key never reaches the browser
       const response = await fetch('/api/share/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: workerId, expiryTime: '30d' })
+        body: JSON.stringify({ userId: workerId })
       });
 
       const data = await response.json();
@@ -553,7 +553,7 @@ export default function AdminWorkerProfilePage({ params }: PageProps) {
                 {/* Share Link Display */}
                 <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
                   <label className="text-xs font-medium text-gray-600 mb-2 block">
-                    Shareable Link (expires in 30 days)
+                    Shareable Link (permanent)
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -595,9 +595,9 @@ export default function AdminWorkerProfilePage({ params }: PageProps) {
                     <div>
                       <h4 className="text-sm font-medium text-blue-900 mb-1">About Share Links</h4>
                       <ul className="text-sm text-blue-800 space-y-1">
-                        <li>• Link expires automatically after 30 days</li>
+                        <li>• The link does not expire, and it is always the same one for this worker</li>
                         <li>• Anyone with the link can view this profile</li>
-                        <li>• Generate a new link anytime to replace the old one</li>
+                        <li>• It stops opening while the worker is suspended</li>
                       </ul>
                     </div>
                   </div>

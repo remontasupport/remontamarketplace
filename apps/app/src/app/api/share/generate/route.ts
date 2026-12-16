@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth.config";
-import { generateShareToken } from '@/lib/shareToken';
+import { authPrisma } from '@/lib/auth-prisma';
+import { shareTokenFor } from '@/lib/shareToken';
 import { UserRole } from '@/types/auth';
 
 /**
  * POST /api/share/generate
- * Generate a share token for a worker profile
+ * A worker's permanent share token (lib/shareToken.ts), from their user id
  * Requires admin authentication
  */
 export async function POST(request: NextRequest) {
@@ -22,17 +23,30 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { userId, expiryTime } = body;
+    const { userId } = body;
 
-    if (!userId) {
+    if (typeof userId !== 'string' || !userId) {
       return NextResponse.json(
         { success: false, error: 'userId is required' },
         { status: 400 }
       );
     }
 
-    // Generate the token (default: 30 days)
-    const token = await generateShareToken(userId, expiryTime || '30d');
+    const worker = await authPrisma.workerProfile.findUnique({ where: { userId }, select: { id: true } });
+    if (!worker) {
+      return NextResponse.json(
+        { success: false, error: 'Worker not found' },
+        { status: 404 }
+      );
+    }
+
+    const token = shareTokenFor(worker.id);
+    if (!token) {
+      return NextResponse.json(
+        { success: false, error: 'Share links are not set up' },
+        { status: 503 }
+      );
+    }
 
     return NextResponse.json({
       success: true,
