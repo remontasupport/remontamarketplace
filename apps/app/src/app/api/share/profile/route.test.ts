@@ -54,7 +54,7 @@ describe("GET /api/share/profile", () => {
   it("the id alone, another worker's code, a changed code: refused, and nothing is read", async () => {
     const token = shareTokenFor("wp1")!;
     const changed = token.slice(0, -1) + (token.endsWith("0") ? "1" : "0");
-    for (const bad of ["wp1", token.replace("wp1", "wp2"), changed, "not-a-token"]) {
+    for (const bad of ["", "wp1", token.replace("wp1", "wp2"), changed, "not-a-token"]) {
       expect((await get(bad)).status, bad).toBe(401);
     }
     expect(findUnique).not.toHaveBeenCalled();

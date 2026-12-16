@@ -27,8 +27,12 @@ export function shareTokenFor(workerProfileId: string): string | null {
 
 /** Who a share token opens, or null: a wrong code, or an old token that is invalid or expired. */
 export function verifyShareToken(token: string): ShareTarget | null {
+  return verifyPermanentToken(token) ?? verifyExpiringToken(token);
+}
+
+function verifyPermanentToken(token: string): ShareTarget | null {
   const m = /^(.+)-([0-9a-f]{64})$/.exec(token);
-  if (!m) return verifyExpiringToken(token);
+  if (!m) return null;
   const id = m[1]!;
   const expected = shareCode(id);
   return expected && crypto.timingSafeEqual(Buffer.from(m[2]!, 'hex'), expected) ? { id } : null;
@@ -59,7 +63,7 @@ function verifyExpiringToken(token: string): ShareTarget | null {
     const encrypted = combined.slice(IV_LENGTH + AUTH_TAG_LENGTH);
 
     // Create decipher
-    const decipher = crypto.createDecipheriv('aes-256-gcm', SECRET_KEY, iv);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', SECRET_KEY, iv, { authTagLength: AUTH_TAG_LENGTH });
     decipher.setAuthTag(authTag);
 
     // Decrypt

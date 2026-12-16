@@ -9,17 +9,8 @@ import { resumeContent } from '@/features/worker/resume';
  */
 export async function GET(request: NextRequest) {
   try {
-    const searchParams = request.nextUrl.searchParams;
-    const token = searchParams.get('token');
-
-    if (!token) {
-      return NextResponse.json(
-        { success: false, error: 'Token is required' },
-        { status: 400 }
-      );
-    }
-
-    const target = verifyShareToken(token);
+    // A missing token is an invalid one
+    const target = verifyShareToken(request.nextUrl.searchParams.get('token') ?? '');
 
     if (!target) {
       return NextResponse.json(
