@@ -3,7 +3,8 @@ import type { ResumeContent } from "@/features/worker/resume";
 import "@/app/styles/profile-resume.css";
 
 /**
- * The worker's profile as a one-page resume (features/worker/resume.ts): the dashboard Apply's image. A sidebar (photo,
+ * The worker's profile as a one-page resume (features/worker/resume.ts): the dashboard Apply's
+ * image and the shared profile link, where a .resume-screen around it lets it follow the window. A sidebar (photo,
  * name, details, short lists) and a main column (About Me, then the sections, labelled on the left). Presentational:
  * content in, nothing out. A section with nothing in it is left out.
  */

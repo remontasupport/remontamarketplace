@@ -2,9 +2,9 @@
 
 import * as React from 'react';
 import { use } from "react";
-import WorkerProfileView from "@/components/profile/WorkerProfileView";
+import ProfileResume from "@/components/profile/ProfileResume";
 import Loader from "@/components/ui/Loader";
-import "@/app/styles/profile-preview.css";
+import type { ResumeContent } from "@/features/worker/resume";
 
 interface PageProps {
   params: Promise<{ token: string }>;
@@ -14,7 +14,7 @@ export default function PublicProfilePage({ params }: PageProps) {
   const resolvedParams = use(params);
   const token = resolvedParams.token;
 
-  const [profileData, setProfileData] = React.useState<any>(null);
+  const [resume, setResume] = React.useState<ResumeContent | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -33,9 +33,9 @@ export default function PublicProfilePage({ params }: PageProps) {
           return;
         }
 
-        setProfileData(data.data);
-      } catch (err: any) {
-        setError(err.message || "Failed to load profile");
+        setResume(data.data);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load profile");
       } finally {
         setIsLoading(false);
       }
@@ -59,7 +59,7 @@ export default function PublicProfilePage({ params }: PageProps) {
   }
 
   // Show error state
-  if (error || !profileData) {
+  if (error || !resume) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center max-w-md p-6">
@@ -76,65 +76,9 @@ export default function PublicProfilePage({ params }: PageProps) {
     );
   }
 
-  const { profile, services, qualifications, additionalInfo } = profileData;
-
-  // Generate initials
-  const initials = profile?.firstName && profile?.lastName
-    ? `${profile.firstName[0]}${profile.lastName[0]}`
-    : "U";
-
-  // Format services separated by slashes
-  // For Therapeutic Supports, show subcategory names; for others, show category name
-  const servicesText = services && services.length > 0
-    ? services.flatMap((service: any) => {
-        if (service.categoryName === "Therapeutic Supports" && service.subcategories?.length > 0) {
-          return service.subcategories.map((sub: any) => sub.subcategoryName);
-        }
-        return [service.categoryName];
-      }).join(" / ")
-    : "Support Worker";
-
   return (
-    <div className="min-h-screen bg-gray-50 pt-8">
-      {/* Clean profile view - no navigation, no banners */}
-      <div className="profile-preview-page">
-        {/* Profile Header */}
-        <div className="profile-preview-header">
-          <div className="profile-preview-header-content">
-            {/* Avatar */}
-            <div className="profile-preview-avatar">
-              {profile?.photos ? (
-                <img src={profile.photos} alt={`${profile.firstName}, ${profile.lastName?.[0]}.`} />
-              ) : (
-                <div className="profile-preview-avatar-placeholder">
-                  {initials}
-                </div>
-              )}
-            </div>
-
-            {/* Profile Info */}
-            <div className="profile-preview-info">
-              <h1 className="profile-preview-name">
-                {profile.firstName}, {profile.lastName?.[0]}.
-              </h1>
-             
-              <p className="profile-preview-roles">
-                {servicesText}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Profile Content */}
-        <WorkerProfileView
-          profile={profile}
-          services={services}
-          qualifications={qualifications}
-          additionalInfo={additionalInfo}
-          isAdminView={false}
-          isPublicView={true}
-        />
-      </div>
+    <div className="resume-screen">
+      <ProfileResume content={resume} />
     </div>
   );
 }

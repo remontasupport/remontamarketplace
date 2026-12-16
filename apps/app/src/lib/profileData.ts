@@ -1,62 +1,17 @@
-/**
- * Profile Data Utility
- * Pure database query functions (non-server-action)
- * Can be used in both server actions and API routes
- */
-
+// The read behind the public share link (GET /api/share/profile): only what the resume prints (features/worker/resume.ts).
+// Not a server action, so no browser can call it with a user id of its choosing.
 import { authPrisma } from "@/lib/auth-prisma";
 import { readAllPromoted } from "@/lib/w1/read";
 import { HOME_PLACE_SELECT, homePlaceOf } from "@/lib/workerPlace";
+import type { ResumeSource } from "@/features/worker/resume";
 
-export type ProfilePreviewData = {
-  profile: {
-    firstName: string | null;
-    lastName: string | null;
-    photos: string | null;
-    introduction: string | null;
-    createdAt: Date;
-    city: string | null;
-    state: string | null;
-    postalCode: string | null;
-    hasVehicle: boolean | null;
-  };
-  services: Array<{
-    categoryId: string;
-    categoryName: string;
-    subcategories: Array<{
-      subcategoryId: string;
-      subcategoryName: string;
-    }>;
-  }>;
-  qualifications: Array<{
-    requirementType: string;
-    requirementName: string;
-    status: string;
-  }>;
-  additionalInfo: {
-    languages: any;
-    culturalBackground: any;
-    religion: any;
-    interests: any;
-    workPreferences: any;
-    jobHistory: any;
-    education: any;
-    lgbtqiaSupport: boolean | null;
-    uniqueService: string | null;
-    funFact: string | null;
-    personality: any;
-    nonSmoker: boolean | null;
-    petFriendly: boolean | null;
-    availability: any;
-    experience: any;
-  } | null;
+/** A worker who has saved no additional info has no row for it. */
+const NO_INFO = {
+  languages: [], culturalBackground: [], religion: [], interests: [], lgbtqiaSupport: null, uniqueService: [],
+  funFact: null, personality: null, nonSmoker: null, petFriendly: null,
 };
 
-/**
- * Fetch comprehensive profile preview data by userId
- * This is a pure database query function (not a server action)
- */
-export async function fetchProfileByUserId(userId: string): Promise<ProfilePreviewData | null> {
+export async function fetchProfileByUserId(userId: string): Promise<ResumeSource | null> {
   try {
     // Fetch worker profile with related data
     const workerProfile = await authPrisma.workerProfile.findUnique({
@@ -69,7 +24,6 @@ export async function fetchProfileByUserId(userId: string): Promise<ProfilePrevi
         lastName: true,
         photos: true,
         introduction: true,
-        createdAt: true,
         ...HOME_PLACE_SELECT,
         hasVehicle: true,
         workerAdditionalInfo: {
@@ -78,26 +32,12 @@ export async function fetchProfileByUserId(userId: string): Promise<ProfilePrevi
             culturalBackground: true,
             religion: true,
             interests: true,
-            workPreferences: true,
             lgbtqiaSupport: true,
             uniqueService: true,
             funFact: true,
             personality: true,
             nonSmoker: true,
             petFriendly: true,
-          },
-        },
-        verificationRequirements: {
-          where: {
-            isRequired: false, // Worker-selected qualifications only
-          },
-          select: {
-            requirementType: true,
-            requirementName: true,
-            status: true,
-          },
-          orderBy: {
-            requirementName: 'asc',
           },
         },
       },
@@ -142,23 +82,19 @@ export async function fetchProfileByUserId(userId: string): Promise<ProfilePrevi
         lastName: workerProfile.lastName,
         photos: workerProfile.photos,
         introduction: workerProfile.introduction,
-        createdAt: workerProfile.createdAt,
         city: place.city,
         state: place.state,
         postalCode: place.postalCode,
         hasVehicle: workerProfile.hasVehicle,
       },
       services: servicesGrouped,
-      qualifications: workerProfile.verificationRequirements || [],
       // W1 P5 — the four promoted fields come from their tables; everything
       // else on the row passes through untouched. The bank account is never selected: this feeds the public share
       // link (security fix H1, 2026-10-21).
-      additionalInfo: workerProfile.workerAdditionalInfo
-        ? {
-            ...workerProfile.workerAdditionalInfo,
-            ...(await readAllPromoted(workerProfile.id)),
-          }
-        : null,
+      additionalInfo: {
+        ...(workerProfile.workerAdditionalInfo ?? NO_INFO),
+        ...(await readAllPromoted(workerProfile.id)),
+      },
     };
   } catch (error) {
     console.error('Error fetching profile by userId:', error);

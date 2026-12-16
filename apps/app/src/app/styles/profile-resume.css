@@ -1,5 +1,6 @@
-/* The profile as a one-page resume (components/profile/ProfileResume.tsx): the dashboard Apply's image.
-   A fixed page, 1240 px wide (A4 at 150 dpi; at least A4's height), whatever the device. */
+/* The profile as a one-page resume (components/profile/ProfileResume.tsx): the dashboard Apply's image
+   and the shared profile link. A fixed page, 1240 px wide (A4 at 150 dpi; at least A4's height), whatever the device,
+   except inside .resume-screen (the end of this file). */
 
 .resume-page {
   width: 1240px;
@@ -186,4 +187,109 @@
   top: 0;
   left: -20000px;
   pointer-events: none;
+}
+
+/* ---- On a screen (the shared profile link) ----
+   The same page, following the window: under 1100 px the sidebar goes on top of the main column, and phones get smaller
+   type. Every rule stays under .resume-screen, so the Apply's image is the same from any device. */
+.resume-screen {
+  min-height: 100vh;
+  background: #f3f4f6;
+}
+.resume-screen .resume-page {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+@media (max-width: 1099px) {
+  .resume-screen .resume-page {
+    flex-direction: column;
+    min-height: 0;
+  }
+  .resume-screen .resume-side {
+    width: 100%;
+  }
+  .resume-screen .resume-name,
+  .resume-screen .resume-roles {
+    text-align: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .resume-screen .resume-side {
+    padding: 36px 20px 32px;
+  }
+  .resume-screen .resume-photo {
+    width: 160px;
+    height: 160px;
+    margin-bottom: 24px;
+    border-width: 5px;
+  }
+  .resume-screen .resume-initials {
+    font-size: 56px;
+  }
+  .resume-screen .resume-name {
+    font-size: 34px;
+    letter-spacing: -0.5px;
+  }
+  .resume-screen .resume-roles {
+    margin-top: 10px !important;
+    font-size: 16px;
+  }
+  .resume-screen .resume-side-title {
+    margin: 32px -20px 18px !important;
+    padding: 10px 20px;
+    font-size: 19px;
+  }
+  .resume-screen .resume-detail + .resume-detail {
+    margin-top: 14px;
+  }
+  .resume-screen .resume-detail-label,
+  .resume-screen .resume-detail-value,
+  .resume-screen .resume-row-label,
+  .resume-screen .resume-row-sub {
+    font-size: 15px;
+  }
+  .resume-screen .resume-chips {
+    gap: 8px;
+  }
+  .resume-screen .resume-chip {
+    padding: 5px 14px;
+    border-width: 1px;
+    font-size: 15px;
+  }
+  .resume-screen .resume-main {
+    padding: 32px 20px 40px;
+  }
+  .resume-screen .resume-about,
+  .resume-screen .resume-text,
+  .resume-screen .resume-list {
+    font-size: 16px;
+  }
+  .resume-screen .resume-section {
+    margin-top: 28px;
+    padding-top: 24px;
+  }
+  .resume-screen .resume-section-title {
+    margin-bottom: 16px !important;
+    font-size: 23px;
+  }
+  /* The label above its text, not beside it */
+  .resume-screen .resume-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .resume-screen .resume-row + .resume-row {
+    margin-top: 20px;
+  }
+  .resume-screen .resume-row-title {
+    font-size: 17px;
+  }
+  .resume-screen .resume-list {
+    padding-left: 20px;
+  }
+  .resume-screen .resume-list-two {
+    columns: 1;
+  }
 }
