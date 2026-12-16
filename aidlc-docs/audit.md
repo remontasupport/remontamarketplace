@@ -6553,3 +6553,20 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **AI Response:** Cycle opened; document-expiry moved to the archive as parked. Inventory: the link is made on the admin dashboard (Share Profile) and opens `/share/profile/[token]`; the Apply image is `ProfileResume` + `resumeContent`. Requirements R1-R5 and one app-only unit drafted; O1 (phones) asked.
 **User Input (2026-12-16):** "yes approved, stack it in one column on phones"
 **AI Response:** Plan approved, O1 = stack. Unit share-resume-app built on `feat/share-profile-resume`; quality gate and build passed; committed, not pushed. Asked to push for the preview.
+**User Input (2026-12-16):** "what is the preview link"
+**User Input (2026-12-16):** "yes push both branches"
+**AI Response:** Both pushed (`9b68a8b9`, `1ec82e3e`). The user opens the PR.
+**User Input (2026-12-16):** "should I merge pull request?"
+**AI Response:** Not yet: no PR open, the preview still building.
+**User Input (2026-12-16):** "Perfect! now for the ID being used to the url, is it possible to use the id column on the worker_profiles table? but with the same url and functionality that it can be share, just the id to be use will the worker profiles id"
+**AI Response:** Possible; the id alone is unsafe because `/v1/public/workers` returns it to anyone. Options A (id + signature), B (inside the token), C (id only).
+**User Input (2026-12-16):** "can you give example a whole url first with the signature?"
+**User Input (2026-12-16):** "Actually, I like the C because what I am planning is to publicly save the link to zoho crm so our team can share it, but the problem is that the security, how can we secured the Option C?"
+**AI Response:** Proposed the id plus a permanent secret code.
+**User Input (2026-12-16):** "Or can we have a set key after the user id that we will the one know? and since I used n8n before storing the url to crom, I will just have to add a code node to hash again the default key we have, that way anyone from the net canot know the real key, will that works?"
+**AI Response:** Yes, if the hash combines the worker's id with the key.
+**User Input (2026-12-16):** "They key is the default value of all url right? I want it to be the default, I mean we should set the key permanently for all the profile"
+**User Input (2026-12-16):** "no, I want like this\n\nID 1 = /share/profile/ID1-28f5778d\nID 2 = /share/profile/ID2-28f5778d"
+**AI Response:** Advised against: one shared link would open every profile.
+**User Input (2026-12-16):** "That is fine, that is why I WILL create a code node to rumble the default key in n8n before saving to crm so that each worker now has different keys but still can open"
+**AI Response:** Agreed: one key, a different code per worker. Plan drafted: `inception/plans/u2-share-link-plan.md`.

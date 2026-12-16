@@ -5,7 +5,7 @@
 - **Project Type**: Brownfield
 - **Current Cycle**: `share-profile-resume` (opened 2026-12-16, record branch `aidlc/share-profile-resume`): the shared profile link shows the resume layout of the Apply image.
 - **Parked**: `document-expiry` (`aidlc-docs/archive/document-expiry/PARKED.md`: resume steps). `feat/expiry-extract-api` `722f568` must NOT be merged before both `ANTHROPIC_API_KEY` secrets exist.
-- **Current Stage**: CONSTRUCTION: unit `share-resume-app` built on `feat/share-profile-resume` (`construction/share-resume-app/notes.md`), local only; next: push, PR, the preview check, merge.
+- **Current Stage**: CONSTRUCTION: unit `share-resume-app` built on `feat/share-profile-resume` (`construction/share-resume-app/notes.md`), local only; pushed; next: PR, the preview check, merge. U2 `share-link-app` (permanent link for Zoho) planned, approval pending (`inception/plans/u2-share-link-plan.md`).
 
 ## Previous cycles (archived, read-only)
 
