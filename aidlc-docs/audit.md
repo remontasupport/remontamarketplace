@@ -6576,3 +6576,9 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **AI Response:** Pushed; PR #195 opened by the user (#194, the layout, merged 2026-12-16, main `30396d52`).
 **User Input (2026-12-16):** "THERE is an error" (screenshot: CodeQL 2 alerts, Semgrep OSS 1 on #195)
 **AI Response:** Fixed in `94b33c85` (GCM tag length stated; the old and permanent checks separated; a missing token answers 401). Code scanning and App Quality pass.
+**User Input (2026-12-16):** questions on why two workers' links end differently and why the key itself in the URL does not open a profile.
+**AI Response:** One key, a different code per id; the key is never in a link.
+**User Input (2026-12-16):** "oK, NOW CAN YOU UPDATE MY N8N WORKFLOW?" (the worker sync workflow pasted)
+**AI Response:** An importable copy made outside the repository (a Crypto node "Share Code"; the key is pasted in n8n by the user).
+**User Input (2026-12-16):** "No2, the sharelink is mapped to the Profile Link"
+**AI Response:** Zoho `Profile_Link` now takes the share link in place of the admin link; no new field.
