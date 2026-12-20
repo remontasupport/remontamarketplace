@@ -52,7 +52,8 @@ const ZOHO_LEAD_ID = /^[0-9]{1,32}$/
 
 // Letters in any script, spaces, apostrophes (straight or curly) and hyphens;
 // at least one letter.
-const personName = (label: string) =>
+/** A person's name as typed: trimmed, single spaces, letters with apostrophes and hyphens, 1-50 characters. */
+export const personName = (label: string) =>
   z
     .string()
     .max(200) // raw bound before trimming; the 50 below is the real rule
@@ -97,9 +98,11 @@ const password = z
     'Password must include uppercase and lowercase letters, numbers and special characters (e.g. @, !, #, %)',
   )
 
-/** The sign-up's email and password rules, reused by Account Settings (api-review U5d). */
+/** The sign-up's email and password rules, reused by Account Settings (api-review U5d) and the client intake. */
 export const accountEmailSchema = email
 export const accountPasswordSchema = password
+/** An Australian mobile, output as E.164 (the client intake reuses it). */
+export const auMobileSchema = mobile
 
 /**
  * An ABN as typed (spaces allowed), output as the eleven digits whose ATO check passes. One rule for the sign-up's
@@ -132,7 +135,8 @@ export const signupAgreementSchema = z.strictObject(
 )
 export type SignupAgreement = z.output<typeof signupAgreementSchema>
 
-const identifier = z
+/** A catalogue id (service category or subcategory) as sent by a form. */
+export const catalogueIdSchema = z
   .string()
   .max(200)
   .transform((s) => s.trim())
@@ -143,7 +147,9 @@ const identifier = z
 // HMAC(email:code:expiresAt) and the expiry -- and keeps nothing. Verifying, and
 // the sign-up itself, recompute the HMAC over what the worker sends back.
 
-const captchaToken = z.string().min(1).max(4096)
+/** The reCAPTCHA v3 token a form adds to its body (the api checks it against the entry's action). */
+export const captchaTokenSchema = z.string().min(1).max(4096)
+const captchaToken = captchaTokenSchema
 
 /** A code as typed: six digits; spaces are allowed while typing. */
 export const emailCode = z
@@ -197,13 +203,13 @@ export const workerRegistrationFormSchema = z.strictObject({
   password,
   /** Category ids; the server checks each exists. */
   services: z
-    .array(identifier)
+    .array(catalogueIdSchema)
     .min(1, 'Please select at least one service')
     .max(10)
     .refine((s) => new Set(s).size === s.length, 'Each service can be selected once'),
   /** Subcategory ids; the server checks each belongs to a chosen service. */
   supportWorkerCategories: z
-    .array(identifier)
+    .array(catalogueIdSchema)
     .max(30)
     .refine((s) => new Set(s).size === s.length, 'Each category can be selected once')
     .optional(),

@@ -76,6 +76,8 @@ const common = {
   RECAPTCHA_MIN_SCORE: '0.5',
   APP_BASE_URL: APP_ORIGIN,
   EMAIL_FROM: 'Remonta <community@remontaservices.com.au>',
+  // client-intake U1: every intake is emailed here, staging included (user O3: staging's subject says [STAGING]).
+  INTAKE_NOTIFY_TO: 'clientcare@remontaservices.com.au',
   HASH_CONCURRENCY: '1',
   DB_POOL_SIZE: '5',
   DB_POOL_TIMEOUT_S: '5',
@@ -106,6 +108,8 @@ export const STAGES: Readonly<Record<Stage, StageConfig>> = {
       // The sign-up photo bucket (U3): created by bootstrap step 11; cloudrun/lib.sh names it too.
       PHOTO_BUCKET: 'remonta-api-photos-staging',
       PHOTO_PUBLIC_BASE_URL: 'https://storage.googleapis.com/remonta-api-photos-staging',
+      // client-intake U1 (O3): staging emails the same client care inbox, so its subject says it is a test.
+      INTAKE_SUBJECT_PREFIX: '[STAGING]',
       MAX_IN_FLIGHT: '64',
     },
   },
@@ -129,6 +133,8 @@ export const STAGES: Readonly<Record<Stage, StageConfig>> = {
       RECAPTCHA_ALLOWED_HOSTNAMES: 'app.remontaservices.com.au',
       PHOTO_BUCKET: 'remonta-api-photos',
       PHOTO_PUBLIC_BASE_URL: 'https://storage.googleapis.com/remonta-api-photos',
+      // client-intake U1: production's intake emails carry no prefix.
+      INTAKE_SUBJECT_PREFIX: '',
       // Below the instance's concurrency (80) so the in-flight signal can fire before Cloud
       // Run queues (U1-SCL-03, NFR pattern P2); the same value as staging.
       MAX_IN_FLIGHT: '64',

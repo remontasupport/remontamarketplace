@@ -8,17 +8,20 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 }
 
-function layout(title: string, bodyHtml: string): string {
+const AUTOMATED = 'This is an automated email; please do not reply.'
+
+/** The frame of every email. `footer`: the line under the copyright (the team's intake email says replies reach the person). */
+export function layout(title: string, bodyHtml: string, footer: string = AUTOMATED): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title></head>
 <body style="margin:0;padding:24px;background:#f5f5f4;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1c1917">
 <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px;padding:32px">
 ${bodyHtml}
-<p style="margin-top:32px;font-size:12px;color:#78716c">&copy; ${new Date().getUTCFullYear()} ${APP_NAME}. This is an automated email; please do not reply.</p>
+<p style="margin-top:32px;font-size:12px;color:#78716c">&copy; ${new Date().getUTCFullYear()} ${APP_NAME}. ${escapeHtml(footer)}</p>
 </div></body></html>`
 }
 
-function button(href: string, label: string): string {
+export function button(href: string, label: string): string {
   return `<p style="margin:24px 0"><a href="${escapeHtml(href)}" style="background:#1c1917;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;display:inline-block">${escapeHtml(label)}</a></p>`
 }
 

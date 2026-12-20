@@ -12,20 +12,27 @@ export interface ResolvedService {
   subcategoryNames: string[]
 }
 
-export async function resolveServices(db: Db | Tx, serviceIds: readonly string[], subIds: readonly string[]): Promise<ResolvedService[]> {
+/** The body fields a refusal names: the worker sign-up's by default; the client intake passes its own. */
+export interface ServiceFields {
+  services: string
+  subcategories: string
+}
+const SIGN_UP_FIELDS: ServiceFields = { services: 'services', subcategories: 'supportWorkerCategories' }
+
+export async function resolveServices(db: Db | Tx, serviceIds: readonly string[], subIds: readonly string[], fields: ServiceFields = SIGN_UP_FIELDS): Promise<ResolvedService[]> {
   const categories = await db.category.findMany({
     where: { id: { in: [...serviceIds] } },
     select: { id: true, name: true, subcategories: { select: { id: true, name: true } } },
   })
   const unknown = serviceIds.filter((id) => !categories.some((c) => c.id === id))
-  if (unknown.length) throw new ApiError(400, `unknown services ${unknown.join(',')}`, { services: ['Please choose services from the list'] })
+  if (unknown.length) throw new ApiError(400, `unknown services ${unknown.join(',')}`, { [fields.services]: ['Please choose services from the list'] })
 
   const owner = new Map<string, { categoryId: string; name: string }>()
   for (const c of categories) for (const s of c.subcategories) owner.set(s.id, { categoryId: c.id, name: s.name })
   const stray = subIds.filter((id) => !owner.has(id))
   if (stray.length) {
     throw new ApiError(400, `sub-categories outside the chosen services ${stray.join(',')}`, {
-      supportWorkerCategories: ['Please choose categories that belong to your selected services'],
+      [fields.subcategories]: ['Please choose categories that belong to your selected services'],
     })
   }
   return serviceIds.map((id) => {

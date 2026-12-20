@@ -50,6 +50,8 @@ spec:
               value: https://app.remontaservices.com.au
             - name: EMAIL_FROM
               value: Remonta <community@remontaservices.com.au>
+            - name: INTAKE_NOTIFY_TO
+              value: clientcare@remontaservices.com.au
             - name: HASH_CONCURRENCY
               value: "1"
             - name: DB_POOL_SIZE
@@ -74,6 +76,8 @@ spec:
               value: remonta-api-photos
             - name: PHOTO_PUBLIC_BASE_URL
               value: https://storage.googleapis.com/remonta-api-photos
+            - name: INTAKE_SUBJECT_PREFIX
+              value: ""
             - name: MAX_IN_FLIGHT
               value: "64"
             - name: AUTH_DATABASE_URL

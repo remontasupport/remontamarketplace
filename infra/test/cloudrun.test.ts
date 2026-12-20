@@ -102,7 +102,8 @@ describe('the stages differ only where the design says', () => {
   })
   it('everything else in the environment is shared', () => {
     const differing = Object.keys(STAGES.prod.environment).filter((k) => STAGES.prod.environment[k] !== STAGES.staging.environment[k])
-    expect(differing.sort()).toEqual(['CORS_ORIGINS', 'PHOTO_BUCKET', 'PHOTO_PUBLIC_BASE_URL', 'RECAPTCHA_ALLOWED_HOSTNAMES'])
+    // INTAKE_SUBJECT_PREFIX (client-intake O3): both stages email clientcare@; staging's subjects say [STAGING].
+    expect(differing.sort()).toEqual(['CORS_ORIGINS', 'INTAKE_SUBJECT_PREFIX', 'PHOTO_BUCKET', 'PHOTO_PUBLIC_BASE_URL', 'RECAPTCHA_ALLOWED_HOSTNAMES'])
     expect(Object.keys(STAGES.prod.environment).sort()).toEqual(Object.keys(STAGES.staging.environment).sort())
   })
   it('staging is one small instance; prod scales to ten, both shedding below their concurrency (U1 worker-area)', () => {
