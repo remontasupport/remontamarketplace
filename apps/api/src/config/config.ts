@@ -47,6 +47,10 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().min(3),
   /** apps/app's origin, for the links in emails (/login, /forgot-password). */
   APP_BASE_URL: z.string().refine(isExactOrigin, 'must be an origin like https://app.example.com (http only for localhost), no path, no wildcard'),
+  /** client-intake U1: the client care inbox every intake is emailed to (both stages, user O3; infra/lib/stages.ts). */
+  INTAKE_NOTIFY_TO: z.email().default('clientcare@remontaservices.com.au'),
+  /** Put before the intake email's subject so the team can tell a test from a request: "[STAGING]" on staging, none in production. */
+  INTAKE_SUBJECT_PREFIX: z.string().max(20).regex(/^[^\r\n]*$/).default(''),
   RECONCILER_INTERVAL_MS: z.coerce.number().int().min(10_000).max(3_600_000).default(300_000),
   /**
    * onboarding-tour C1 (E6, CP1): the meaning of the stored completion flags. `legacy` = today's four flags; `groups` =

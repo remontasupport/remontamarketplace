@@ -12,6 +12,8 @@ export interface Email {
   subject: string
   html: string
   text: string
+  /** Where a reply goes, when not to the sender (the client intake: the person who asked). */
+  replyTo?: string
   /** Stable per logical email; Resend drops repeats within 24 h. */
   idempotencyKey: string
 }
@@ -37,7 +39,7 @@ export class ResendMailer implements Mailer {
         'content-type': 'application/json',
         'idempotency-key': email.idempotencyKey,
       },
-      body: JSON.stringify({ from: this.opts.from, to: [email.to], subject: email.subject, html: email.html, text: email.text }),
+      body: JSON.stringify({ from: this.opts.from, to: [email.to], subject: email.subject, html: email.html, text: email.text, ...(email.replyTo ? { reply_to: email.replyTo } : {}) }),
       schema: sent,
       timeoutMs: 5000,
     })
@@ -58,7 +60,7 @@ export class LogMailer implements Mailer {
 `)) {}
 
   async send(email: Email): Promise<{ id: string }> {
-    this.print(`[EMAIL_MODE=log] not sent -- to: ${email.to} | subject: ${email.subject}
+    this.print(`[EMAIL_MODE=log] not sent -- to: ${email.to}${email.replyTo ? ` | reply-to: ${email.replyTo}` : ''} | subject: ${email.subject}
 ${email.text}`)
     return { id: `logged-${email.idempotencyKey}` }
   }

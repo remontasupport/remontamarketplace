@@ -1,0 +1,82 @@
+# Client intake — documentation
+
+A person looking for support, or someone acting for them (a family member or carer, or a support coordinator), leaves
+basic details **without an account**. The request is saved, the client care team is emailed, and the person gets a short
+receipt. It takes over the Zoho "Referral & Service Request Form" (whose pages, web `/registration/user` and app
+`/registration/client`, are kept unchanged). Written from the code on 2026-12-20 (client-intake U1); the code wins, and
+this file is fixed in the same PR as any change.
+
+## Flow
+
+1. The form (client-intake U2: a form-engine definition on app `/get-started`, shown in a modal on the marketing site,
+   U3) sends `POST /v1/intakes/client` with a reCAPTCHA v3 token for the action `client_intake`.
+2. The api checks the token and the limits, then the suburb (current `au_localities` row) and the services (catalogue
+   categories; subcategories must belong to a chosen category).
+3. One transaction: the `client_intakes` row, an `audit_logs` row (`CLIENT_INTAKE_RECEIVED`, metadata `intakeId`,
+   `submittedBy`), and the outbox event `ClientIntakeReceived { intakeId }`. Answer: `202 accepted`.
+4. The outbox handler (`notifications/intake-emails.ts`) reads the row and sends two emails:
+   - to `INTAKE_NOTIFY_TO` (client care), every answer in words, **reply-to the person**;
+   - to the person, "we've received your request" with a link to the client sign-up.
+   Each is idempotent on the event id; the outbox retries failures (6 attempts) and marks a deleted intake DEAD.
+
+## Endpoint
+
+| | |
+|---|---|
+| Route | `POST /v1/intakes/client` (`packages/api-contract/src/intake.contract.ts`, `submitClientIntake`) |
+| Access | public (`public-endpoints.json`) |
+| Bot check | reCAPTCHA v3, action `client_intake`, fails closed |
+| Limits | 5 per hour per IP, 300 per hour overall; body at most 8 KB |
+| Success | `202 { status: "accepted", message: "Thank you. Our client care team will contact you within 1 business day." }` |
+| Errors | `400` with `error.fields` naming the field (the schema, `localityId`, `services`, `serviceSubcategories`); `403` CAPTCHA refused; `429` limit; `503` CAPTCHA or database unavailable |
+
+### Body (`packages/schemas/src/schema/clientIntakeSchema.ts`)
+
+| Field | Rule |
+|---|---|
+| `submittedBy` | `SELF` \| `FAMILY` \| `COORDINATOR` |
+| `organisationName` | optional, up to 100; stored for `COORDINATOR` only |
+| `firstName`, `lastName` | the person filling it in; the sign-up's name rule |
+| `email` | trimmed, lower-cased |
+| `mobile` | an Australian mobile, stored as E.164 (`+614…`) |
+| `participantFirstName`, `participantLastName` | required unless `SELF`; stored only when not `SELF` |
+| `localityId` | an `au_localities` id from `GET /v1/localities` |
+| `services` | 1–10 catalogue category ids, no repeats |
+| `serviceSubcategories` | optional, up to 30 subcategory ids of the chosen services |
+| `fundingType` | `NDIS` \| `AGED_CARE` \| `INSURANCE` \| `PRIVATE` \| `OTHER` (the database's `FundingType`) |
+| `startTiming` | `ASAP` \| `WITHIN_MONTH` \| `EXPLORING` |
+| `note` | optional, up to 1,000 characters; blank is not given |
+| `consentContact` | `true` |
+| `consentWordingVersion` | `client-intake-contact-v1` |
+| `captchaToken` | added by the form engine |
+
+The words for each choice (`INTAKE_*_LABELS`) live in the same file: the form shows them, the team's email repeats them.
+
+## Table `client_intakes` (migration `20261220120000_client_intakes`)
+
+One row per request: the body's fields as stored above, plus `id` (cuid) and `createdAt`. FK `localityId` →
+`au_localities` (suburbs are retired, never deleted). Index on `createdAt`. Enums `IntakeSubmitter`, `IntakeStartTiming`.
+No account, no link to `users`. Retention: 24 months, then deleted (a later unit; O6).
+
+## Configuration
+
+| Variable | Where | Value |
+|---|---|---|
+| `INTAKE_NOTIFY_TO` | `infra/lib/stages.ts` (both stages) | `clientcare@remontaservices.com.au` (default too) |
+| `INTAKE_SUBJECT_PREFIX` | `infra/lib/stages.ts` | staging `[STAGING]` (user O3: test requests reach the same inbox), prod empty |
+
+Locally `EMAIL_MODE=log` prints both emails instead of sending them.
+
+## Source files
+
+| Topic | File |
+|---|---|
+| Contract | `packages/api-contract/src/intake.contract.ts` |
+| Body schema, labels | `packages/schemas/src/schema/clientIntakeSchema.ts` |
+| Handler | `apps/api/src/modules/intake/intake.handlers.ts` |
+| Transaction | `apps/api/src/modules/intake/application/submit-intake.ts` |
+| Event | `apps/api/src/modules/intake/domain/events.ts` |
+| Emails | `apps/api/src/modules/notifications/intake-emails.ts` (templates' `layout`, `button`, `escapeHtml`) |
+| Prisma model, migration | `packages/db/prisma/schema.prisma` (`ClientIntake`), `packages/db/prisma/migrations/20261220120000_client_intakes/` |
+| Tests | `apps/api/test/intake/` (units; `intake.int.test.ts` on PostGIS), `packages/api-contract/test/intake.test.ts`, `packages/schemas/src/schema/clientIntakeSchema.test.ts` |
+| OpenAPI | `packages/api-contract/openapi.json` (`pnpm --filter @remonta/api-contract openapi`) |
