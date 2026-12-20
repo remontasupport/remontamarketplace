@@ -1,6 +1,6 @@
 // What the stage table commits to, checked on the rendered Knative documents (D14, D15):
 // CPU always allocated and at least one instance (the background work), probes on the
-// contract's probe entry, exactly the eight secrets per stage and nothing secret in the
+// contract's probe entry, exactly the nine secrets per stage and nothing secret in the
 // plain environment, staging's wildcards and prod's exact origins, and the committed
 // YAML equal to the render (drift).
 import { readFileSync } from 'node:fs'
@@ -62,7 +62,7 @@ describe.each(stages)('service definition: %s', (stage) => {
     expect(tpl.spec.containerConcurrency).toBe(80)
   })
 
-  it(`references exactly the eight ${cfg.serviceName}-* secrets (the api token pair included), and nothing secret as plain environment`, () => {
+  it(`references exactly the nine ${cfg.serviceName}-* secrets (the api token pair included), and nothing secret as plain environment`, () => {
     const secretRefs = container.env.filter((e) => 'valueFrom' in e) as { name: string; valueFrom: { secretKeyRef: { name: string; key: string } } }[]
     expect(secretRefs.map((e) => e.name).sort()).toEqual([...SECRET_NAMES].sort())
     for (const e of secretRefs) {
@@ -102,12 +102,15 @@ describe('the stages differ only where the design says', () => {
   })
   it('everything else in the environment is shared', () => {
     const differing = Object.keys(STAGES.prod.environment).filter((k) => STAGES.prod.environment[k] !== STAGES.staging.environment[k])
-    expect(differing.sort()).toEqual(['CORS_ORIGINS', 'MAX_IN_FLIGHT', 'PHOTO_BUCKET', 'PHOTO_PUBLIC_BASE_URL', 'RECAPTCHA_ALLOWED_HOSTNAMES'])
+    expect(differing.sort()).toEqual(['CORS_ORIGINS', 'PHOTO_BUCKET', 'PHOTO_PUBLIC_BASE_URL', 'RECAPTCHA_ALLOWED_HOSTNAMES'])
     expect(Object.keys(STAGES.prod.environment).sort()).toEqual(Object.keys(STAGES.staging.environment).sort())
   })
-  it('staging is one small instance; prod scales to four', () => {
+  it('staging is one small instance; prod scales to ten, both shedding below their concurrency (U1 worker-area)', () => {
     expect([STAGES.staging.minInstances, STAGES.staging.maxInstances]).toEqual([1, 1])
-    expect([STAGES.prod.minInstances, STAGES.prod.maxInstances]).toEqual([1, 4])
+    expect([STAGES.prod.minInstances, STAGES.prod.maxInstances]).toEqual([1, 10])
+    for (const s of Object.values(STAGES)) expect(Number(s.environment.MAX_IN_FLIGHT)).toBeLessThan(s.concurrency)
+    // The per-IP exemption (a load-test override on staging, set by hand for a run) is never in a table.
+    for (const s of Object.values(STAGES)) expect(s.environment).not.toHaveProperty('RATE_LIMIT_EXEMPT_IPS')
     expect(STAGES.staging.alerts).toBe('minimal')
     expect(STAGES.prod.alerts).toBe('full')
   })

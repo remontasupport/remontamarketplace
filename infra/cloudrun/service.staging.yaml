@@ -60,6 +60,10 @@ spec:
               value: "2000"
             - name: RECONCILER_INTERVAL_MS
               value: "300000"
+            - name: COMPLETION_MODEL
+              value: legacy
+            - name: COMPLETION_SYNC_INTERVAL_MS
+              value: "300000"
             - name: MAX_EVENT_LOOP_DELAY_MS
               value: "200"
             - name: CORS_ORIGINS
@@ -101,6 +105,21 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: remonta-api-staging-N8N_REGISTRATION_WEBHOOK_URL
+                  key: latest
+            - name: N8N_SERVICE_REQUEST_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: remonta-api-staging-N8N_SERVICE_REQUEST_WEBHOOK_URL
+                  key: latest
+            - name: N8N_WORKER_PROFILE_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: remonta-api-staging-N8N_WORKER_PROFILE_WEBHOOK_URL
+                  key: latest
+            - name: N8N_JOB_APPLY_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: remonta-api-staging-N8N_JOB_APPLY_WEBHOOK_URL
                   key: latest
             - name: API_TOKEN_SECRET
               valueFrom:

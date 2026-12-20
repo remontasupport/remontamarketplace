@@ -5,6 +5,7 @@ import * as z from 'zod'
 import { BootError, planBindings, verifyRoutes } from '../src/platform/contract/binder'
 import { defineHandlers, type HandlerSet } from '../src/platform/contract/handlers'
 import { ApiError } from '../src/platform/errors'
+import { privateContract } from './fixtures/private-contract'
 import { testApp, unreachableHandlers } from './helpers'
 
 const allow = (...routes: string[]): PublicEndpoint[] => routes.map((route) => ({ route, reason: 'test entry, reviewed' }))
@@ -117,6 +118,19 @@ describe('steps 8-11 once a request is through', () => {
   })
 })
 
+describe('a probe entry (U1 worker-area R6, P6)', () => {
+  it('never calls the rate limiter, whatever its state, and still answers', async () => {
+    const health = defineHandlers(platformContract, { health: async () => ({ status: 200, body: { status: 'ok' } }) })
+    const t = await testApp({ contracts: [platformContract], handlerSets: [health as unknown as HandlerSet], publicEndpoints: allow('GET /v1/health') })
+    for (const mode of ['allow', 'deny', 'down'] as const) {
+      t.rateLimiter.mode = mode
+      expect((await t.fastify.inject({ method: 'GET', url: '/v1/health' })).statusCode).toBe(200)
+    }
+    expect(t.rateLimiter.keys).toEqual([])
+    await t.close()
+  })
+})
+
 describe('the service refuses to boot', () => {
   it('when a contract entry has no handler -- exactly today, until step 7 binds registration', () => {
     const run = () =>
@@ -147,5 +161,32 @@ describe('the service refuses to boot', () => {
 
   it('and createApp itself refuses before listening', async () => {
     await expect(testApp({ contracts, handlerSets: [unreachableHandlers(platformContract)], publicEndpoints: publicEndpoints as PublicEndpoint[] })).rejects.toThrow(BootError)
+  })
+})
+
+describe('RATE_LIMIT_EXEMPT_IPS (U1 worker-area, the load test on staging)', () => {
+  it('skips the per-IP rules for an exempt IP only; per-user rules and other IPs are counted as before', async () => {
+    const t = await testApp({ contracts: [privateContract], handlerSets: [unreachableHandlers(privateContract)], exemptIps: new Set(['127.0.0.1']) })
+    t.rateLimiter.mode = 'deny'
+    // The exempt IP passes the ip rule and reaches the per-user rule, which refuses it.
+    const res = await t.fastify.inject({ method: 'POST', url: '/v1/test/admin-thing/x1', headers: { 'x-test-principal': 'u1:ADMIN' }, payload: { name: 'a' } })
+    expect(res.statusCode).toBe(429)
+    expect(t.rateLimiter.keys).toEqual(['testPrivate.adminThing:user:u1:5/1m'])
+    // Another IP is counted on both rules (one round trip since audit P1); the ip rule, declared first, answers.
+    t.rateLimiter.keys.length = 0
+    const other = await t.fastify.inject({ method: 'POST', url: '/v1/test/admin-thing/x1', remoteAddress: '10.0.0.9', headers: { 'x-test-principal': 'u1:ADMIN' }, payload: { name: 'a' } })
+    expect(other.statusCode).toBe(429)
+    expect(other.json().error).toBeDefined()
+    expect(t.rateLimiter.keys).toEqual(['testPrivate.adminThing:ip:10.0.0.9:10/1m', 'testPrivate.adminThing:user:u1:5/1m'])
+    await t.close()
+  })
+
+  it('without the set, every rule is counted (the default), all in one limiter call (audit P1)', async () => {
+    const t = await testApp({ contracts: [privateContract], handlerSets: [unreachableHandlers(privateContract)] })
+    t.rateLimiter.mode = 'deny'
+    await t.fastify.inject({ method: 'POST', url: '/v1/test/admin-thing/x1', headers: { 'x-test-principal': 'u1:ADMIN' }, payload: { name: 'a' } })
+    expect(t.rateLimiter.keys).toEqual(['testPrivate.adminThing:ip:127.0.0.1:10/1m', 'testPrivate.adminThing:user:u1:5/1m'])
+    expect(t.rateLimiter.batches).toBe(1)
+    await t.close()
   })
 })

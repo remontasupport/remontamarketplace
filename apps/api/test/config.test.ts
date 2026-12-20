@@ -61,6 +61,8 @@ describe('loadConfig', () => {
     ['a plain-http public origin', { CORS_ORIGINS: 'http://app.remontaservices.com.au' }],
     ['an origin with a path', { CORS_ORIGINS: 'https://app.example.com/x' }],
     ['an http webhook', { N8N_REGISTRATION_WEBHOOK_URL: 'http://n8n.example.test/b' }],
+    ['an http service request webhook', { N8N_SERVICE_REQUEST_WEBHOOK_URL: 'http://n8n.example.test/c' }],
+    ['an http worker profile webhook', { N8N_WORKER_PROFILE_WEBHOOK_URL: 'http://n8n.example.test/d' }],
     ['a non-postgres database URL', { AUTH_DATABASE_URL: 'mysql://x' }],
     ['a score outside 0..1', { RECAPTCHA_MIN_SCORE: '2' }],
   ])('refuses %s', (_label, patch) => {
@@ -70,6 +72,30 @@ describe('loadConfig', () => {
   it('does not require the n8n URLs while the CRM notification is deferred', () => {
     expect(problems({ ...complete, N8N_REGISTRATION_WEBHOOK_URL: undefined })).toEqual([])
     expect(loadConfig({ ...complete, N8N_REGISTRATION_WEBHOOK_URL: undefined }).outboundHosts).not.toContain('n8n.example.test')
+  })
+
+  it('admin-clients: the service request webhook is optional, `off` means none, and a URL joins the outbound hosts', () => {
+    expect(loadConfig({ ...complete, N8N_SERVICE_REQUEST_WEBHOOK_URL: 'off' }).N8N_SERVICE_REQUEST_WEBHOOK_URL).toBeUndefined()
+    const on = loadConfig({ ...complete, N8N_REGISTRATION_WEBHOOK_URL: undefined, N8N_SERVICE_REQUEST_WEBHOOK_URL: 'https://flows.example.test/webhook/sr' })
+    expect(on.N8N_SERVICE_REQUEST_WEBHOOK_URL).toBe('https://flows.example.test/webhook/sr')
+    expect(on.outboundHosts).toContain('flows.example.test')
+  })
+
+  it('worker-zoho-sync: the worker profile webhook is optional, `off` means none, and a URL joins the outbound hosts', () => {
+    expect(loadConfig({ ...complete, N8N_WORKER_PROFILE_WEBHOOK_URL: 'off' }).N8N_WORKER_PROFILE_WEBHOOK_URL).toBeUndefined()
+    const on = loadConfig({ ...complete, N8N_REGISTRATION_WEBHOOK_URL: undefined, N8N_WORKER_PROFILE_WEBHOOK_URL: 'https://zoho-flows.example.test/webhook/wp' })
+    expect(on.N8N_WORKER_PROFILE_WEBHOOK_URL).toBe('https://zoho-flows.example.test/webhook/wp')
+    expect(on.outboundHosts).toContain('zoho-flows.example.test')
+  })
+
+  it('apply-profile-image: the job apply webhook is optional, `off` means none, a URL joins the outbound hosts; retention reports by default', () => {
+    const off = loadConfig({ ...complete, N8N_JOB_APPLY_WEBHOOK_URL: 'off' })
+    expect(off.N8N_JOB_APPLY_WEBHOOK_URL).toBeUndefined()
+    expect(off.APPLICATION_IMAGE_RETENTION).toBe('report')
+    expect(off.JOB_APPLY_WEBHOOK_CONCURRENCY).toBe(4)
+    const on = loadConfig({ ...complete, N8N_REGISTRATION_WEBHOOK_URL: undefined, N8N_JOB_APPLY_WEBHOOK_URL: 'https://apply-flows.example.test/webhook/a' })
+    expect(on.outboundHosts).toContain('apply-flows.example.test')
+    expect(problems({ ...complete, N8N_JOB_APPLY_WEBHOOK_URL: 'http://apply-flows.example.test/webhook/a' }).join()).toContain('N8N_JOB_APPLY_WEBHOOK_URL')
   })
 
   it('names the photo bucket per stage and needs the Blob token (the clean copies live in Blob)', () => {
@@ -92,5 +118,37 @@ describe('loadConfig', () => {
     const msg = problems({ ...complete, RECAPTCHA_SECRET_KEY: 'short-SEKRET', AUTH_DATABASE_URL: 'mysql://admin:TOPSECRET@db' }).join('\n')
     expect(msg).toContain('RECAPTCHA_SECRET_KEY')
     expect(msg).not.toMatch(/SEKRET|TOPSECRET/)
+  })
+})
+
+describe('RATE_LIMIT_EXEMPT_IPS (U1 worker-area, staging drills only)', () => {
+  it('is empty by default, parses a list of IPs, and refuses anything that is not an IP', () => {
+    expect(loadConfig(complete).rateLimitExemptIps.size).toBe(0)
+    const set = loadConfig({ ...complete, RATE_LIMIT_EXEMPT_IPS: '203.0.113.7, 2001:db8::1' }).rateLimitExemptIps
+    expect([...set]).toEqual(['203.0.113.7', '2001:db8::1'])
+    expect(() => loadConfig({ ...complete, RATE_LIMIT_EXEMPT_IPS: 'office' })).toThrow(ConfigError)
+    expect(() => loadConfig({ ...complete, RATE_LIMIT_EXEMPT_IPS: '*' })).toThrow(/RATE_LIMIT_EXEMPT_IPS/)
+  })
+
+  it('EMAIL_MODE=log is local only: refused in production and on Cloud Run (K_SERVICE)', () => {
+    expect(loadConfig(complete).EMAIL_MODE).toBe('resend')
+    expect(loadConfig({ ...complete, EMAIL_MODE: 'log' }).EMAIL_MODE).toBe('log')
+    expect(problems({ ...complete, EMAIL_MODE: 'log', NODE_ENV: 'production' })).toEqual(['EMAIL_MODE: log is for local development only (not production, not Cloud Run)'])
+    expect(problems({ ...complete, EMAIL_MODE: 'log', K_SERVICE: 'remonta-api-staging' })).toEqual(['EMAIL_MODE: log is for local development only (not production, not Cloud Run)'])
+    expect(problems({ ...complete, EMAIL_MODE: 'smtp' })[0]).toMatch(/^EMAIL_MODE:/)
+  })
+})
+
+describe('COMPLETION_MODEL (onboarding-tour C1, CP1, CT5)', () => {
+  it('defaults to legacy; accepts legacy and groups', () => {
+    expect(loadConfig({ ...complete, COMPLETION_MODEL: undefined }).COMPLETION_MODEL).toBe('legacy')
+    expect(loadConfig({ ...complete, COMPLETION_MODEL: 'groups' }).COMPLETION_MODEL).toBe('groups')
+    expect(loadConfig(complete).COMPLETION_SYNC_INTERVAL_MS).toBe(300_000)
+  })
+  it('refuses anything else, so a misspelt switch stops the service from booting', () => {
+    for (const v of ['Groups', 'v2', 'new']) expect(() => loadConfig({ ...complete, COMPLETION_MODEL: v }), v).toThrow(ConfigError)
+    // An empty value is unset for every setting here: legacy, the safe meaning.
+    expect(loadConfig({ ...complete, COMPLETION_MODEL: '' }).COMPLETION_MODEL).toBe('legacy')
+    expect(() => loadConfig({ ...complete, COMPLETION_SYNC_INTERVAL_MS: '1000' })).toThrow(ConfigError)
   })
 })

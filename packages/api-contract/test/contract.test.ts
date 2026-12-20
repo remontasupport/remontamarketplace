@@ -10,17 +10,26 @@ describe('the contracts as committed', () => {
     expect(checkContracts(contracts, allow)).toEqual([])
   })
 
-  it('declare the seven S1 registration entries plus the two of the direct photo upload (U3)', () => {
+  it('declare the S1 registration entries, the direct photo upload (U3) and the agreement ticket (signup-abn-agreement)', () => {
     expect(Object.keys(registrationContract.entries).sort()).toEqual([
       'checkEmailAvailability',
       'confirmPhotoUpload',
+      'createAgreementUploadTicket',
       'createPhotoUploadTicket',
       'listServiceCategories',
+      'listServiceRequirements',
       'requestEmailCode',
       'searchLocalities',
       'submitWorkerRegistration',
       'verifyEmailCode',
     ])
+  })
+
+  it('bind the agreement ticket to a PDF of at most 5 MB', () => {
+    const body = registrationContract.entries.createAgreementUploadTicket.body as { kind: 'json'; schema: z.ZodType }
+    expect(body.schema.safeParse({ contentType: 'application/pdf', sizeBytes: 5 * 1024 * 1024 }).success).toBe(true)
+    expect(body.schema.safeParse({ contentType: 'application/pdf', sizeBytes: 5 * 1024 * 1024 + 1 }).success).toBe(false)
+    expect(body.schema.safeParse({ contentType: 'image/jpeg', sizeBytes: 1 }).success).toBe(false)
   })
 
   it('bind the photo ticket to the accepted types and the size cap, and the confirm to a uuid', () => {
@@ -53,16 +62,22 @@ describe('the contracts as committed', () => {
     expect(extra.success).toBe(false)
   })
 
-  it('declare the three admin lists behind the ADMIN role, per-user limited, privately cacheable for a minute (U2)', () => {
-    expect(Object.keys(adminContract.entries).sort()).toEqual(['listSuspendedWorkers', 'listUsers', 'searchWorkers'])
-    for (const e of Object.values(adminContract.entries)) {
-      expect(e.method).toBe('GET')
+  it('declare the three admin lists, the document link (U3b) and the services of one worker (worker-tools U1) behind the ADMIN role, per-user limited, privately cacheable for a minute (U2); the two switches (worker-activation U1) and the client / coordinator entries (admin-clients U1) and the version delete (document-history U1) never cached', () => {
+    expect(Object.keys(adminContract.entries).sort()).toEqual(['deleteDocumentVersion', 'getDocumentLink', 'getDocumentVersionLink', 'getRequester', 'getWorkerRates', 'getWorkerServices', 'listDocumentVersions', 'listRequesters', 'listSuspendedWorkers', 'listUsers', 'searchWorkers', 'setRequestStatus', 'setWorkerActivation', 'setWorkerSuspension'])
+    const fresh = new Set(['setWorkerActivation', 'setWorkerSuspension', 'listRequesters', 'getRequester', 'setRequestStatus', 'deleteDocumentVersion'])
+    for (const [name, e] of Object.entries(adminContract.entries)) {
+      expect(e.method, name).toBe(name.startsWith('set') ? 'PUT' : name.startsWith('delete') ? 'DELETE' : name.startsWith('get') || name.startsWith('list') || name === 'searchWorkers' ? 'GET' : 'POST')
       expect(e.meta.access).toEqual({ roles: ['ADMIN'] })
-      expect(e.meta.privateCacheSeconds).toBe(60)
+      expect((e.meta as { privateCacheSeconds?: number }).privateCacheSeconds, name).toBe(fresh.has(name) ? undefined : 60)
       expect((e.meta as { cacheSeconds?: number }).cacheSeconds).toBeUndefined()
       expect(e.meta.rateLimit.map((r) => r.per).sort()).toEqual(['ip', 'user'])
     }
     expect(adminContract.entries.searchWorkers.meta.rateLimit).toEqual([{ per: 'user', limit: 120, window: '1m' }, { per: 'ip', limit: 300, window: '1m' }])
+    // admin-clients FR-10: the detail read and the status change are audited.
+    expect(adminContract.entries.getRequester.meta.audit).toBe('ADMIN_RECORD_VIEW')
+    expect(adminContract.entries.setRequestStatus.meta.audit).toBe('SERVICE_REQUEST_STATUS_CHANGE')
+    // document-history R4: an admin's delete of a past document is audited.
+    expect(adminContract.entries.deleteDocumentVersion.meta.audit).toBe('DOCUMENT_VERSION_DELETE')
   })
 
   it('put a CAPTCHA and an audit action on the sign-up itself', () => {
@@ -169,5 +184,20 @@ describe('meta() rejects at load time', () => {
     ['a private cache of zero seconds', { access: { roles: ['ADMIN'] }, bot: 'none', rateLimit: [{ per: 'ip', limit: 1, window: '1m' }], maxBodyKb: 1, privateCacheSeconds: 0 }],
   ])('%s', (_label, m) => {
     expect(() => meta(m as never)).toThrow(/invalid contract metadata/)
+  })
+})
+
+// A discriminated body (U2's additional-info groups) is a union of strict objects: accepted as strict; a loose member fails it.
+describe('checkContracts on a union body', () => {
+  const strictUnion = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('a'), x: z.string() }), z.strictObject({ kind: z.literal('b'), y: z.number() })])
+  const looseUnion = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('a'), x: z.string() }), z.looseObject({ kind: z.literal('b'), y: z.number() })])
+  const entry = (schema: z.ZodType) => defineContract('test', { a: { method: 'POST', path: '/v1/a', summary: '', body: { kind: 'json', schema }, responses: { 200: schema }, meta: roles } })
+  it('accepts a union whose every member is strict', () => {
+    expect(checkContracts([entry(strictUnion)], [])).toEqual([])
+  })
+  it('rejects a union with a loose member, as a body and as a response', () => {
+    const problems = checkContracts([entry(looseUnion)], []).join('\n')
+    expect(problems).toMatch(/strict object \(P9\)/)
+    expect(problems).toMatch(/must not pass unknown fields through \(P10\)/)
   })
 })

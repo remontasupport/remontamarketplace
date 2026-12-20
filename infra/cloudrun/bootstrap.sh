@@ -32,7 +32,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # infra/lib/stages.ts; the test suite checks the names there).
 # shellcheck source=lib.sh
 source "$here/lib.sh"
-SECRETS=(AUTH_DATABASE_URL RECAPTCHA_SECRET_KEY RESEND_API_KEY IP_HASH_SECRET BLOB_READ_WRITE_TOKEN N8N_REGISTRATION_WEBHOOK_URL API_TOKEN_SECRET API_TOKEN_SECRET_PREVIOUS)
+SECRETS=(AUTH_DATABASE_URL RECAPTCHA_SECRET_KEY RESEND_API_KEY IP_HASH_SECRET BLOB_READ_WRITE_TOKEN N8N_REGISTRATION_WEBHOOK_URL N8N_SERVICE_REQUEST_WEBHOOK_URL N8N_WORKER_PROFILE_WEBHOOK_URL N8N_JOB_APPLY_WEBHOOK_URL API_TOKEN_SECRET API_TOKEN_SECRET_PREVIOUS)
 
 gcloud config set project "$PROJECT" >/dev/null
 PROJECT_NUMBER=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
@@ -79,6 +79,10 @@ gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$DEPL
 for STAGE in "${STAGES[@]}"; do
   gcloud iam service-accounts add-iam-policy-binding "$(service_for "$STAGE")-run@$PROJECT.iam.gserviceaccount.com" \
     --member="serviceAccount:$DEPLOY_SA" --role=roles/iam.serviceAccountUser >/dev/null
+  # The deploy workflow runs `prisma migrate deploy` against the stage's database before it
+  # replaces the service (worker-profile-api U2): the deploy account reads that one secret.
+  gcloud secrets add-iam-policy-binding "$(service_for "$STAGE")-AUTH_DATABASE_URL" \
+    --member="serviceAccount:$DEPLOY_SA" --role=roles/secretmanager.secretAccessor >/dev/null
 done
 
 say "6. Workload Identity Federation: GitHub Actions on $GITHUB_REPO main may act as $DEPLOY_SA"
@@ -95,6 +99,7 @@ gcloud iam service-accounts add-iam-policy-binding "$DEPLOY_SA" --role=roles/iam
 say "7. Log-based metrics (the service's pino JSON lands in jsonPayload)"
 metric() { exists gcloud logging metrics describe "$1" || gcloud logging metrics create "$1" --description="$2" --log-filter="$3"; }
 metric remonta-api-outbox-dead-letter "an outbox event exhausted its retries" 'resource.type="cloud_run_revision" AND jsonPayload.alert="outbox-dead-letter"'
+metric remonta-api-completion-sync-failed "a completion-sync run failed (onboarding-tour C1)" 'resource.type="cloud_run_revision" AND jsonPayload.alert="completion-sync-failed"'
 metric remonta-api-request-failed "a 500 from apps/api" 'resource.type="cloud_run_revision" AND jsonPayload.msg="request failed"'
 metric remonta-api-will-not-start "apps/api refused to start (configuration or contract problem)" 'resource.type="cloud_run_revision" AND "apps/api will not start"'
 metric remonta-api-auth-failed "an api token was rejected (U1: missing, malformed, bad-signature, expired, ...)" 'resource.type="cloud_run_revision" AND jsonPayload.auth="rejected" AND jsonPayload.reason:*'
@@ -107,7 +112,7 @@ for STAGE in "${STAGES[@]}"; do
   bash "$here/apply-alerts.sh" "$STAGE" --project "$PROJECT" --email "$EMAIL"
 done
 
-say "11. Photo buckets (U3): regional, uniform access, private (upload-only; the clean copies live in Vercel Blob), staging/ expires after a day"
+say "11. Photo buckets (U3): regional, uniform access, private (photos leave it for Vercel Blob; service documents stay under documents/, U3b), staging/ expires after a day"
 gcloud services enable storage.googleapis.com >/dev/null
 for STAGE in "${STAGES[@]}"; do
   B=$(bucket_for "$STAGE")

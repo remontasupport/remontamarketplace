@@ -6,30 +6,50 @@
 // autocomplete), "Within" is a radius from its centre computed by PostGIS, every
 // other filter combines with it, and workers with no mapped suburb are counted
 // and listable. Repeats within a minute come from the browser's private cache and
-// the api's memo; the refresh button and every admin action reload past both.
+// the api's memo; every admin action reloads past both.
 // Rules: construction/admin-search/functional-design/business-rules.md R11.
+// The cards can be ticked and downloaded as CSV, or every worker matching the filters (features/admin-export).
 
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { formatRate, RATE_ROWS, savedRates } from '@/lib/rates'
+import { matchesNameOrEmail } from '@/features/admin-search/suspended'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { useRouter, useSearchParams } from 'next/navigation'
-import type { WorkerRow, WorkerSearchResponse } from '@remonta/api-contract'
+import { PAGE_SIZE_MAX, type WorkerRow, type WorkerSearchResponse } from '@remonta/api-contract'
 import { useCategories } from '@/hooks/queries/useCategories'
 import WorkerAvatar from '@/components/ui/WorkerAvatar'
 import { adminApi, type ApiOutcome } from '@/lib/api/admin'
+import { noticeText, noticeTitle } from '@/lib/api/outcome-notice'
+import Pagination from '@/components/ui/Pagination'
+import WorkerAccountStatus from './WorkerAccountStatus'
+import { allPages } from '@/lib/api/allPages'
+import CsvDownloadBar from '@/features/admin-export/CsvDownloadBar'
+import { useContactsExport } from '@/features/admin-export/useContactsExport'
 import {
+  COMPLETION_OPTIONS,
   DEFAULT_FILTERS,
   EXPERIENCE_OPTIONS,
+  STATE_OPTIONS,
   THERAPEUTIC_CATEGORY_ID,
+  toolGroupFor,
+  toolSearchView,
   WITHIN_OPTIONS_KM,
   canonicalOf,
   domainOf,
   experienceAreasOfLabel,
   filtersFromURL,
-  toQuery,
+  searchRequestOf,
+  NURSING_SERVICE_ID,
+  completionChips,
+  toggleCompletion,
+  unfinishedOf,
   urlFromFilters,
   type AdminFilters,
+  servicesShown,
 } from '@/features/admin-search/query'
+import type { ExtraColumn } from '@/features/admin-export/contactsCsv'
 import { estimatedDriveMinutes, formatDrive } from '@/features/admin-search/travel'
+import { suburbSuggestions } from '@/lib/api/localities'
 
 // ============================================================================
 // TYPES
@@ -37,7 +57,7 @@ import { estimatedDriveMinutes, formatDrive } from '@/features/admin-search/trav
 
 type Contractor = WorkerRow
 
-/** What /api/suburbs answers (lib/suburbs): the id is an au_localities id, null for a Google fallback. */
+/** A suburb suggestion (lib/api/localities, GET /v1/localities): the id is an au_localities id. */
 interface SuburbMatch {
   id: number | null
   name: string
@@ -48,12 +68,25 @@ interface SuburbMatch {
 /** The panel's draft until "Apply Filters" (E7 pendingFilters). */
 type PendingFilters = Pick<
   AdminFilters,
-  'locality' | 'withinKm' | 'typeOfSupport' | 'gender' | 'hasVehicle' | 'workerType' | 'languages' | 'age' | 'therapeuticSubcategories' | 'experienceWith' | 'experienceAreas'
+  'locality' | 'withinKm' | 'state' | 'typeOfSupport' | 'gender' | 'hasVehicle' | 'workerType' | 'languages' | 'age' | 'therapeuticSubcategories' | 'experienceWith' | 'experienceAreas' | 'tools' | 'toolSearch' | 'nursingType' | 'completion'
 >
+
+/** admin-completion-filters (FR-6): the worker's checklist items in the Contractors CSV, after the four columns. */
+const COMPLETION_CSV_COLUMNS: ReadonlyArray<ExtraColumn<Contractor>> = COMPLETION_OPTIONS.map(({ flag, label }) => ({
+  header: label,
+  value: (w) => (w.completion ? (w.completion[flag] ? 'Complete' : 'Incomplete') : ''),
+}))
+
+const ACTIVATION_TABS: ReadonlyArray<{ value: AdminFilters['activation']; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+]
 
 const pendingOf = (f: AdminFilters): PendingFilters => ({
   locality: f.locality,
   withinKm: f.withinKm,
+  state: f.state,
   typeOfSupport: f.typeOfSupport,
   gender: f.gender,
   hasVehicle: f.hasVehicle,
@@ -63,6 +96,10 @@ const pendingOf = (f: AdminFilters): PendingFilters => ({
   therapeuticSubcategories: f.therapeuticSubcategories,
   experienceWith: f.experienceWith,
   experienceAreas: f.experienceAreas,
+  tools: f.tools,
+  toolSearch: f.toolSearch,
+  nursingType: f.nursingType,
+  completion: f.completion,
 })
 
 const suburbLabel = (s: SuburbMatch) => `${s.name} ${s.state.abbreviation} ${s.postcode}`
@@ -72,6 +109,32 @@ const QUERY_KEY = 'admin-workers'
 // ============================================================================
 // COMPONENT
 // ============================================================================
+
+const SEARCH_NOTICE = { name: 'search', plural: 'searches' }
+
+/** worker-rates (2026-11-20): a card's saved rates, one per line, labels and amounts in aligned columns; nothing when none saved. */
+function CardRates({ rates }: { rates: WorkerRow['rates'] }) {
+  const saved = savedRates(rates)
+  if (saved.length === 0) return null
+  return (
+    <div className="mt-2 flex items-start gap-1 text-xs text-gray-600">
+      <svg className="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <dl className="grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5" aria-label="Rates">
+        {saved.map(({ name, amount }) => (
+          <div key={name} className="contents">
+            <dt>{RATE_ROWS[name].label}</dt>
+            <dd className="text-right tabular-nums text-gray-800">
+              {formatRate(amount)}
+              <span className="text-gray-500">{RATE_ROWS[name].short}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
 
 export default function AdminDashboard() {
   const router = useRouter()
@@ -95,12 +158,15 @@ export default function AdminDashboard() {
   const [showToggleForContractor, setShowToggleForContractor] = useState<string | null>(null)
 
   // Inactive (suspended) workers modal state (grouped)
+  // The Suspended accounts search: name or email, over the loaded list (2026-11-20).
+  const [suspendedSearch, setSuspendedSearch] = useState('')
   const [inactiveWorkersState, setInactiveWorkersState] = useState({
     isOpen: false,
     workers: [] as Contractor[],
     total: 0,
     isLoading: false,
   })
+  const suspendedShown = inactiveWorkersState.workers.filter((w) => matchesNameOrEmail(w, suspendedSearch))
 
   // Suburb autocomplete states; the picked suburb lives in pendingFilters.locality (R11.3)
   const [suburbSearch, setSuburbSearch] = useState(() => filters.locality?.label ?? '')
@@ -114,6 +180,8 @@ export default function AdminDashboard() {
   const [languageSearch, setLanguageSearch] = useState('')
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false)
   const languageDropdownRef = useRef<HTMLDivElement>(null)
+  const [showCompletionDropdown, setShowCompletionDropdown] = useState(false)
+  const completionDropdownRef = useRef<HTMLDivElement>(null)
 
   // Available languages (from registration)
   const AVAILABLE_LANGUAGES = [
@@ -153,6 +221,9 @@ export default function AdminDashboard() {
       }
       if (languageDropdownRef.current && !languageDropdownRef.current.contains(target)) {
         setShowLanguageDropdown(false)
+      }
+      if (completionDropdownRef.current && !completionDropdownRef.current.contains(target)) {
+        setShowCompletionDropdown(false)
       }
       if (therapeuticSubcategoryDropdownRef.current && !therapeuticSubcategoryDropdownRef.current.contains(target)) {
         setShowTherapeuticSubcategoryDropdown(false)
@@ -207,8 +278,7 @@ export default function AdminDashboard() {
 
       setIsLoadingSuburbs(true)
       try {
-        const response = await fetch(`/api/suburbs?q=${encodeURIComponent(suburbSearch)}`)
-        const data = await response.json()
+        const data = await suburbSuggestions(suburbSearch)
 
         if (Array.isArray(data) && data.length > 0) {
           setSuburbs(data as SuburbMatch[])
@@ -244,12 +314,12 @@ export default function AdminDashboard() {
   // The search itself: one canonical key per set of filters; `reload` after a refresh or an admin action (R11.5, R11.7)
   const reloadRef = useRef(false)
   const canonical = canonicalOf(filters)
-  const { data: outcome, isLoading, isFetching, refetch, dataUpdatedAt } = useQuery<ApiOutcome<WorkerSearchResponse>>({
+  const { data: outcome, isLoading, isFetching, refetch } = useQuery<ApiOutcome<WorkerSearchResponse>>({
     queryKey: [QUERY_KEY, canonical],
     queryFn: async () => {
       const reload = reloadRef.current
       reloadRef.current = false
-      return adminApi.searchWorkers(toQuery(filters), { cache: reload ? 'reload' : 'default' })
+      return adminApi.searchWorkers(searchRequestOf(filters), { cache: reload ? 'reload' : 'default' })
     },
     placeholderData: keepPreviousData,
     staleTime: 60000, // the api's private cache and memo horizon (60 s)
@@ -257,13 +327,16 @@ export default function AdminDashboard() {
 
   // The last successful response stays on screen through any other outcome (R11.6)
   const [results, setResults] = useState<WorkerSearchResponse | null>(null)
-  const [fetchedAt, setFetchedAt] = useState<number | null>(null)
   useEffect(() => {
-    if (outcome?.kind === 'ok') {
-      setResults(outcome.body)
-      setFetchedAt(dataUpdatedAt)
-    }
-  }, [outcome, dataUpdatedAt])
+    if (outcome?.kind === 'ok') setResults(outcome.body)
+  }, [outcome])
+
+  const exp = useContactsExport<Contractor>({
+    name: 'contractors',
+    keyOf: (w) => w.id,
+    fetchAll: () => allPages((page) => adminApi.searchWorkers({ ...searchRequestOf(filters), page, pageSize: PAGE_SIZE_MAX }, { cache: 'reload' })),
+    extraColumns: COMPLETION_CSV_COLUMNS,
+  })
 
   const reload = useCallback(() => {
     reloadRef.current = true
@@ -282,27 +355,26 @@ export default function AdminDashboard() {
     }
   }, [outcome, router, refetch])
 
-  // Mutation for toggling worker status; the list is reloaded past both caches afterwards (R11.7)
-  const toggleStatusMutation = useMutation({
-    mutationFn: async ({ contractorId, isActive }: { contractorId: string; isActive: boolean }) => {
-      const response = await fetch(`/api/admin/contractors/${contractorId}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive })
-      })
-      const data = await response.json()
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to update status')
-      }
-      return data
+  // worker-activation (A1): the card's switch is the admin-set activation flag, never the account's sign-in. The card
+  // shows the api's answer at once; the list is then reloaded past both caches (R11.7, N4).
+  const toggleActivationMutation = useMutation({
+    mutationFn: async ({ contractorId, activated }: { contractorId: string; activated: boolean }) => {
+      const result = await adminApi.setWorkerActivation(contractorId, activated)
+      if (result.kind !== 'ok') throw new Error(noticeText(result))
+      return result.body
     },
-    onSuccess: () => {
+    onSuccess: (answer) => {
+      queryClient.setQueryData<ApiOutcome<WorkerSearchResponse>>([QUERY_KEY, canonical], (prev) =>
+        prev?.kind === 'ok'
+          ? { ...prev, body: { ...prev.body, data: prev.body.data.map((w) => (w.id === answer.workerId ? { ...w, activated: answer.activated } : w)) } }
+          : prev,
+      )
       reloadRef.current = true
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY] })
     },
     onError: (error) => {
-      console.error('[Toggle Status] Error:', error)
-      alert('Failed to update worker status: ' + error.message)
+      console.error('[Toggle Activation] Error:', error)
+      alert('Failed to update the worker: ' + error.message)
     }
   })
 
@@ -364,124 +436,46 @@ export default function AdminDashboard() {
 
   const fetchInactiveWorkers = async () => {
     setInactiveWorkersState(prev => ({ ...prev, isLoading: true }))
-    const result = await adminApi.listSuspendedWorkers({ page: 1, pageSize: 100 }, { cache: 'reload' })
+    setSuspendedSearch('')
+    // Every page (2026-11-20): the search filters the whole list in the browser.
+    const result = await allPages((page) => adminApi.listSuspendedWorkers({ page, pageSize: PAGE_SIZE_MAX }, { cache: 'reload' }))
     if (result.kind === 'ok') {
-      setInactiveWorkersState({ isOpen: true, workers: result.body.data, total: result.body.pagination.total, isLoading: false })
+      setInactiveWorkersState({ isOpen: true, workers: result.body, total: result.body.length, isLoading: false })
     } else {
       setInactiveWorkersState(prev => ({ ...prev, isLoading: false }))
       if (result.kind === 'unauthenticated') {
         router.push(`/login?callbackUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`)
       } else {
-        alert('Failed to fetch inactive workers: ' + noticeText(result))
+        alert('Failed to fetch suspended accounts: ' + noticeText(result))
       }
     }
   }
 
+  // worker-activation (A4): Restore in "Suspended accounts" gives the sign-in back; the activation flag is untouched.
   const reactivateWorker = async (contractorId: string) => {
-    try {
-      const response = await fetch(`/api/admin/contractors/${contractorId}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive: true })
-      })
-      const result = await response.json()
-      if (result.success) {
-        // Remove from inactive list
-        setInactiveWorkersState(prev => ({
-          ...prev,
-          workers: prev.workers.filter(w => w.id !== contractorId),
-          total: Math.max(0, prev.total - 1),
-        }))
-        // Refresh main list past the caches (R11.7)
-        reloadRef.current = true
-        queryClient.invalidateQueries({ queryKey: [QUERY_KEY] })
-      } else {
-        alert('Failed to reactivate worker: ' + result.error)
-      }
-    } catch (error) {
-      console.error('Error reactivating worker:', error)
-      alert('Failed to reactivate worker')
+    const result = await adminApi.setWorkerSuspension(contractorId, false)
+    if (result.kind === 'ok') {
+      setInactiveWorkersState(prev => ({
+        ...prev,
+        workers: prev.workers.filter(w => w.id !== contractorId),
+        total: Math.max(0, prev.total - 1),
+      }))
+      // Refresh main list past the caches (R11.7)
+      reloadRef.current = true
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEY] })
+    } else {
+      alert('Failed to restore the account: ' + noticeText(result))
     }
   }
 
-  // ========================================
-  // RENDER HELPERS
-  // ========================================
-
-  const renderPagination = () => {
-    if (!results?.pagination) return null
-
-    const { page, totalPages, hasNext, hasPrev } = results.pagination
-
-    // Generate page numbers to display (max 5)
-    const pageNumbers: number[] = []
-    const maxPagesToShow = 5
-    let startPage = Math.max(1, page - Math.floor(maxPagesToShow / 2))
-    const endPage = Math.min(totalPages, startPage + maxPagesToShow - 1)
-
-    if (endPage - startPage + 1 < maxPagesToShow) {
-      startPage = Math.max(1, endPage - maxPagesToShow + 1)
-    }
-
-    for (let i = startPage; i <= endPage; i++) {
-      pageNumbers.push(i)
-    }
-
-    return (
-      <div className="flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 sm:px-6">
-        <div className="flex flex-1 justify-between sm:hidden">
-          <button
-            onClick={() => handlePageChange(page - 1)}
-            disabled={!hasPrev}
-            className="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Previous
-          </button>
-          <button
-            onClick={() => handlePageChange(page + 1)}
-            disabled={!hasNext}
-            className="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Next
-          </button>
-        </div>
-        <div className="hidden sm:flex sm:flex-1 sm:items-center sm:justify-center">
-          <div>
-            <nav className="isolate inline-flex -space-x-px rounded-md shadow-sm" aria-label="Pagination">
-              <button
-                onClick={() => handlePageChange(page - 1)}
-                disabled={!hasPrev}
-                className="relative inline-flex items-center rounded-l-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <span className="sr-only">Previous</span>
-                ←
-              </button>
-              {pageNumbers.map((pageNum) => (
-                <button
-                  key={pageNum}
-                  onClick={() => handlePageChange(pageNum)}
-                  className={`relative inline-flex items-center px-4 py-2 text-sm font-semibold ${
-                    pageNum === page
-                      ? 'z-10 bg-indigo-600 text-white focus:z-20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600'
-                      : 'text-gray-900 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0'
-                  }`}
-                >
-                  {pageNum}
-                </button>
-              ))}
-              <button
-                onClick={() => handlePageChange(page + 1)}
-                disabled={!hasNext}
-                className="relative inline-flex items-center rounded-r-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <span className="sr-only">Next</span>
-                →
-              </button>
-            </nav>
-          </div>
-        </div>
-      </div>
+  // Suspend on a card (2026-11-20): the list holds ACTIVE accounts only, so the card leaves it at once and the list
+  // is reloaded past the caches (R11.7); the account is then in "Suspended accounts".
+  const removeSuspended = (contractorId: string) => {
+    queryClient.setQueryData<ApiOutcome<WorkerSearchResponse>>([QUERY_KEY, canonical], (prev) =>
+      prev?.kind === 'ok' ? { ...prev, body: { ...prev.body, data: prev.body.data.filter((w) => w.id !== contractorId) } } : prev,
     )
+    reloadRef.current = true
+    queryClient.invalidateQueries({ queryKey: [QUERY_KEY] })
   }
 
   const notice = outcome && outcome.kind !== 'ok' && outcome.kind !== 'unauthenticated' ? outcome : null
@@ -572,6 +566,25 @@ export default function AdminDashboard() {
               )}
             </div>
 
+            {/* State (R3.12): the home suburb's, else the legacy column; stays on in the unmapped list */}
+            <div className="mb-4">
+              <label htmlFor="admin-search-state" className="text-sm font-medium text-gray-700 mb-1 block">
+                State
+              </label>
+              <select
+                id="admin-search-state"
+                value={pendingFilters.state}
+                onChange={(e) => setPendingFilters(prev => ({ ...prev, state: e.target.value as PendingFilters['state'] }))}
+                data-testid="admin-search-state-select"
+                className="w-full rounded-md border border-gray-300 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
+              >
+                <option value="all">All states</option>
+                {STATE_OPTIONS.map((s) => (
+                  <option key={s.code} value={s.code}>{s.name} ({s.code})</option>
+                ))}
+              </select>
+            </div>
+
             {/* Within (Distance): only with a suburb (R11.3) */}
             <div className="mb-4">
               <label className="text-sm font-medium text-gray-700 mb-1 block">
@@ -619,6 +632,11 @@ export default function AdminDashboard() {
                             ...prev,
                             typeOfSupport: prev.typeOfSupport === category.id ? undefined : category.id,
                             therapeuticSubcategories: prev.typeOfSupport === category.id || category.id !== THERAPEUTIC_CATEGORY_ID ? [] : prev.therapeuticSubcategories,
+                            // worker-tools: another type of support hides the Tools and forgets them, and the search.
+                            tools: [],
+                            toolSearch: '',
+                            // The nurse type belongs to Nursing Services: another choice forgets it.
+                            nursingType: 'all',
                           }))
                         }}
                       >
@@ -634,6 +652,88 @@ export default function AdminDashboard() {
                 )}
               </div>
             </div>
+
+            {/* The nurse type (2026-10-23): only with Nursing Services as the type of support; the worker's own answer */}
+            {pendingFilters.typeOfSupport === NURSING_SERVICE_ID && (
+              <div className="mb-4">
+                <label htmlFor="nursing-type" className="text-sm font-medium text-gray-700 mb-2 block">
+                  Nurse type
+                </label>
+                <select
+                  id="nursing-type"
+                  value={pendingFilters.nursingType}
+                  onChange={(e) => setPendingFilters(prev => ({ ...prev, nursingType: e.target.value as PendingFilters['nursingType'] }))}
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                >
+                  <option value="all">All</option>
+                  <option value="registered">Registered nurse</option>
+                  <option value="enrolled">Enrolled nurse</option>
+                </select>
+              </div>
+            )}
+
+            {/* Tools (worker-tools UR-8): only for Cleaning Services or Home and Yard Maintenance as the type of support
+                (user, 2026-10-22, as the areas under "Experience with"); workers with all the chosen tools */}
+            {(() => {
+              const group = toolGroupFor(pendingFilters.typeOfSupport)
+              if (!group) return null
+              // TS-5: the search box narrows the buttons with the api's own matcher; the text is sent on Apply.
+              const view = toolSearchView(pendingFilters.typeOfSupport, pendingFilters.toolSearch, pendingFilters.tools)
+              return (
+            <div className="mb-4">
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3" data-testid={`tools-${group.service}`}>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-medium text-gray-700">{group.label}: tools</span>
+                  <span className="text-xs text-gray-500">{pendingFilters.tools.length === 0 ? 'Any tools' : `All of ${pendingFilters.tools.length}`}</span>
+                </div>
+                <input
+                  type="search"
+                  value={pendingFilters.toolSearch}
+                  onChange={(e) => {
+                    const toolSearch = e.target.value.slice(0, 60)
+                    setPendingFilters(prev => ({ ...prev, toolSearch }))
+                  }}
+                  placeholder="Search tools"
+                  aria-label={`Search ${group.label} tools`}
+                  maxLength={60}
+                  className="w-full mb-1 px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-gray-900"
+                />
+                <p className="text-xs text-gray-500 mb-2">Finds the word in the tools, their other names, and tools workers added themselves.</p>
+                {view.otherNames.length > 0 && (
+                  <p className="text-xs text-gray-600 mb-2" data-testid="tool-search-also">Also matches: {view.otherNames.join(', ')}</p>
+                )}
+                {view.tools.length === 0 && (
+                  <p className="text-xs text-gray-600 mb-2">{"No listed tool matches; workers' own tools are still searched."}</p>
+                )}
+                  <div className="flex flex-wrap gap-2">
+                    {view.tools.map((tool) => {
+                      const isSelected = pendingFilters.tools.includes(tool.id)
+                      return (
+                        <button
+                          key={tool.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => {
+                            setPendingFilters(prev => ({
+                              ...prev,
+                              tools: prev.tools.includes(tool.id) ? prev.tools.filter(id => id !== tool.id) : [...prev.tools, tool.id],
+                            }))
+                          }}
+                          className={`px-3 py-1.5 text-xs font-medium rounded-full border transition-colors ${
+                            isSelected
+                              ? 'border-indigo-600 bg-indigo-600 text-white'
+                              : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400'
+                          }`}
+                        >
+                          {tool.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+              </div>
+            </div>
+              )
+            })()}
 
             {/* Experience With (display names; the query carries CareDomain values) */}
             <div className="mb-4">
@@ -968,14 +1068,75 @@ export default function AdminDashboard() {
               </select>
             </div>
 
-            {/* Show Inactive Workers */}
+            {/* admin-completion-filters (FR-4): one dropdown for the worker's own checklist items, several at once (user
+                2026-11-09); each item Complete or Incomplete, the same choice again clears it; applied with the other filters */}
+            <div className="mb-4">
+              <label className="text-sm font-medium text-gray-700 mb-1 block">
+                Profile completion
+              </label>
+              <div className="relative" ref={completionDropdownRef}>
+                <div
+                  onClick={() => setShowCompletionDropdown(!showCompletionDropdown)}
+                  data-testid="admin-completion-dropdown"
+                  className="min-h-[42px] rounded-md border border-gray-300 px-4 py-2 text-sm bg-white cursor-pointer"
+                >
+                  {completionChips(pendingFilters.completion).length === 0 ? (
+                    <span className="text-gray-400">Any</span>
+                  ) : (
+                    <div className="flex flex-wrap gap-1">
+                      {completionChips(pendingFilters.completion).map(({ flag, text }) => (
+                        <span key={flag} className="inline-flex items-center gap-1 bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded text-xs font-medium">
+                          {text}
+                          <button
+                            type="button"
+                            aria-label={`Remove ${text}`}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setPendingFilters(prev => ({ ...prev, completion: toggleCompletion(prev.completion, flag, prev.completion[flag]!) }))
+                            }}
+                            className="hover:text-indigo-600"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {showCompletionDropdown && (
+                  <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg py-1">
+                    {COMPLETION_OPTIONS.map(({ flag, label }) => (
+                      <div key={flag} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
+                        <span className="text-gray-700">{label}</span>
+                        <div className="inline-flex rounded-md border border-gray-300 p-0.5">
+                          {(['complete', 'incomplete'] as const).map((value) => (
+                            <button
+                              key={value}
+                              type="button"
+                              aria-pressed={pendingFilters.completion[flag] === value}
+                              onClick={() => setPendingFilters(prev => ({ ...prev, completion: toggleCompletion(prev.completion, flag, value) }))}
+                              className={`px-2 py-0.5 text-xs font-medium rounded ${pendingFilters.completion[flag] === value ? 'bg-indigo-600 text-white' : 'text-gray-700 hover:bg-gray-100'}`}
+                            >
+                              {value === 'complete' ? 'Complete' : 'Incomplete'}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Suspended accounts (worker-activation A4: was "Show Inactive Workers") */}
             <div className="pt-4 border-t border-gray-200">
               <button
                 onClick={fetchInactiveWorkers}
                 disabled={inactiveWorkersState.isLoading}
                 className="w-full text-sm text-gray-500 hover:text-indigo-600 hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-wait py-2"
               >
-                {inactiveWorkersState.isLoading ? 'Loading...' : 'Show Inactive Workers'}
+                {inactiveWorkersState.isLoading ? 'Loading...' : 'Suspended accounts'}
               </button>
             </div>
           </div>
@@ -1004,6 +1165,22 @@ export default function AdminDashboard() {
                 Search
               </button>
             </form>
+
+            {/* worker-activation (A3): the admin-set flag, instant (no Apply), page 1, in the URL */}
+            <div role="tablist" aria-label="Activation" className="mt-4 inline-flex rounded-md border border-gray-300 bg-white p-0.5">
+              {ACTIVATION_TABS.map((tab) => (
+                <button
+                  key={tab.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={filters.activation === tab.value}
+                  onClick={() => setFilters(prev => (prev.activation === tab.value ? prev : { ...prev, activation: tab.value, page: 1 }))}
+                  className={`px-4 py-1.5 text-sm font-medium rounded ${filters.activation === tab.value ? 'bg-indigo-600 text-white' : 'text-gray-700 hover:bg-gray-100'}`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Loading State (first load only; later fetches keep the last results on screen) */}
@@ -1025,7 +1202,7 @@ export default function AdminDashboard() {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h3 className={`text-sm font-medium ${notice.kind === 'rateLimited' ? 'text-amber-800' : 'text-red-800'}`}>
-                    {noticeTitle(notice)}
+                    {noticeTitle(notice, SEARCH_NOTICE)}
                   </h3>
                   <p className={`mt-1 text-sm ${notice.kind === 'rateLimited' ? 'text-amber-700' : 'text-red-700'}`}>{noticeText(notice)}</p>
                 </div>
@@ -1050,7 +1227,7 @@ export default function AdminDashboard() {
                 <div className="h-1 bg-indigo-600 animate-pulse rounded mb-4"></div>
               )}
 
-              {/* Results Count, freshness, the unmapped line (R11.4, R11.5) */}
+              {/* Results Count and the unmapped line (R11.4; the freshness line and its Refresh went on 2026-11-09, user) */}
               <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-lg font-semibold text-gray-900">
                   {results.pagination.total} contractors found
@@ -1060,19 +1237,6 @@ export default function AdminDashboard() {
                     </span>
                   )}
                   {filters.unplaced && <span className="ml-2 text-sm font-normal text-gray-500">with no mapped suburb</span>}
-                </p>
-                <p className="text-xs text-gray-500">
-                  Results may be up to a minute old
-                  {fetchedAt ? ` · fetched ${new Date(fetchedAt).toLocaleTimeString()}` : ''}
-                  <button
-                    type="button"
-                    onClick={reload}
-                    disabled={isFetching}
-                    data-testid="admin-search-refresh-button"
-                    className="ml-2 font-medium text-indigo-600 hover:underline disabled:opacity-50"
-                  >
-                    Refresh
-                  </button>
                 </p>
               </div>
               {!filters.unplaced && results.unplacedCount > 0 && (
@@ -1084,6 +1248,8 @@ export default function AdminDashboard() {
                 </p>
               )}
 
+              <CsvDownloadBar exp={exp} total={results.pagination.total} pageRows={results.data} />
+
               {/* Cards List */}
               {results.data.length === 0 ? (
                 <div className="bg-white rounded-lg border border-gray-200 p-12 text-center">
@@ -1094,9 +1260,16 @@ export default function AdminDashboard() {
                   {results.data.map((contractor) => (
                     <div
                       key={contractor.id}
-                      className={`bg-white rounded-lg border-2 border-amber-400 p-4 hover:shadow-md transition-shadow ${!contractor.isActive ? 'opacity-50' : ''}`}
+                      className="bg-white rounded-lg border-2 border-amber-400 p-4 hover:shadow-md transition-shadow"
                     >
                       <div className="flex gap-4">
+                        <input
+                          type="checkbox"
+                          checked={exp.isSelected(contractor)}
+                          onChange={(e) => exp.toggle([contractor], e.target.checked)}
+                          aria-label={`Select ${contractor.firstName} ${contractor.lastName}`}
+                          className="mt-1 h-4 w-4 shrink-0"
+                        />
                         {/* Profile Photo */}
                         <WorkerAvatar
                           photo={contractor.photos}
@@ -1121,32 +1294,34 @@ export default function AdminDashboard() {
                                     showToggleForContractor === contractor.id ? null : contractor.id
                                   );
                                 }}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-green-700 bg-green-50 border border-green-200 px-2 py-1 rounded-full cursor-pointer hover:bg-green-100 transition-colors"
+                                className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full cursor-pointer transition-colors border ${contractor.activated === true ? 'text-green-700 bg-green-50 border-green-200 hover:bg-green-100' : 'text-gray-600 bg-gray-50 border-gray-200 hover:bg-gray-100'}`}
+                                title={contractor.activated === true ? 'Activated by an admin. The public worker list shows every unsuspended worker either way.' : 'Not activated. The public worker list shows every unsuspended worker either way.'}
                               >
-                                <svg className="w-3.5 h-3.5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                                <svg className={`w-3.5 h-3.5 ${contractor.activated === true ? 'text-green-600' : 'text-gray-400'}`} fill="currentColor" viewBox="0 0 20 20">
                                   <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                                 </svg>
-                                Active
+                                {contractor.activated === true ? 'Active' : 'Inactive'}
                               </span>
                               {showToggleForContractor === contractor.id && (
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    toggleStatusMutation.mutate({
+                                    toggleActivationMutation.mutate({
                                       contractorId: contractor.id,
-                                      isActive: !contractor.isActive
+                                      activated: contractor.activated !== true
                                     })
                                   }}
-                                  disabled={toggleStatusMutation.isPending}
+                                  disabled={toggleActivationMutation.isPending}
                                   className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                                    contractor.isActive ? 'bg-green-500' : 'bg-gray-300'
-                                  } ${toggleStatusMutation.isPending ? 'opacity-50 cursor-wait' : ''}`}
+                                    contractor.activated === true ? 'bg-green-500' : 'bg-gray-300'
+                                  } ${toggleActivationMutation.isPending ? 'opacity-50 cursor-wait' : ''}`}
                                   role="switch"
-                                  aria-checked={contractor.isActive}
+                                  aria-checked={contractor.activated === true}
+                                  aria-label="Activated"
                                 >
                                   <span
                                     className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                                      contractor.isActive ? 'translate-x-4' : 'translate-x-0'
+                                      contractor.activated === true ? 'translate-x-4' : 'translate-x-0'
                                     }`}
                                   />
                                 </button>
@@ -1155,11 +1330,31 @@ export default function AdminDashboard() {
                           </div>
 
                           {/* Services */}
+                          {/* Searched by service: only the searched ones (user, 2026-11-19) */}
                           {contractor.services && contractor.services.length > 0 && (
                             <p className="text-xs text-gray-600 mb-2">
-                              {contractor.services.join(' / ')}
+                              {servicesShown(contractor.services, filters.typeOfSupport ? [filters.typeOfSupport] : [], categories).join(' / ')}
                             </p>
                           )}
+
+                          {/* admin-completion-filters (FR-5): the checklist items the worker has not finished */}
+                          {(() => {
+                            const unfinished = unfinishedOf(contractor)
+                            if (unfinished === null) return null
+                            return (
+                              <div className="flex flex-wrap gap-1.5 mb-2" data-testid="admin-completion-badges">
+                                {unfinished.length === 0 ? (
+                                  <span className="text-xs font-medium px-2 py-0.5 rounded-full border text-green-700 bg-green-50 border-green-200">Profile complete</span>
+                                ) : (
+                                  unfinished.map((label) => (
+                                    <span key={label} className="text-xs font-medium px-2 py-0.5 rounded-full border text-amber-800 bg-amber-50 border-amber-200" title={`${label} is not complete`}>
+                                      {label} ✗
+                                    </span>
+                                  ))
+                                )}
+                              </div>
+                            )
+                          })()}
 
                           {/* Details Row */}
                           <div className="flex flex-wrap items-center gap-3 text-xs text-gray-600">
@@ -1209,6 +1404,9 @@ export default function AdminDashboard() {
                               </span>
                             )}
                           </div>
+
+                          {/* Rates (worker-rates, 2026-11-20): under the address row, one per line (user) */}
+                          <CardRates rates={contractor.rates} />
 
                           {/* Action Buttons */}
                           <div className="flex flex-wrap gap-2 mt-3">
@@ -1263,6 +1461,9 @@ export default function AdminDashboard() {
                               </svg>
                               Contact Info
                             </button>
+
+                            {/* Suspend account (user, 2026-11-20: was on the Edit Profile page) */}
+                            <WorkerAccountStatus workerId={contractor.id} initial={{ status: 'ACTIVE' }} onChange={(suspended) => suspended && removeSuspended(contractor.id)} />
                           </div>
 
                           {/* Contact Information Expandable */}
@@ -1304,13 +1505,13 @@ export default function AdminDashboard() {
               )}
 
               {/* Pagination */}
-              {renderPagination()}
+              {results?.pagination && <Pagination pagination={results.pagination} onPage={handlePageChange} />}
             </div>
           )}
         </main>
       </div>
 
-      {/* Inactive Workers Modal */}
+      {/* Suspended accounts modal */}
       {inactiveWorkersState.isOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto">
           {/* Backdrop */}
@@ -1328,7 +1529,7 @@ export default function AdminDashboard() {
               {/* Header */}
               <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
                 <h3 className="text-lg font-semibold text-gray-900">
-                  Inactive Workers ({inactiveWorkersState.total})
+                  Suspended accounts ({inactiveWorkersState.total})
                 </h3>
                 <button
                   onClick={() => setInactiveWorkersState(prev => ({ ...prev, isOpen: false }))}
@@ -1340,15 +1541,33 @@ export default function AdminDashboard() {
                 </button>
               </div>
 
+              {/* Search: name or email (2026-11-20) */}
+              {inactiveWorkersState.workers.length > 0 && (
+                <div className="px-6 pt-4">
+                  <input
+                    type="search"
+                    value={suspendedSearch}
+                    onChange={(e) => setSuspendedSearch(e.target.value)}
+                    placeholder="Search by name or email address"
+                    aria-label="Search suspended accounts by name or email address"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                  />
+                </div>
+              )}
+
               {/* Content */}
               <div className="overflow-y-auto max-h-[60vh] p-6">
                 {inactiveWorkersState.workers.length === 0 ? (
                   <div className="text-center py-8 text-gray-500">
-                    No inactive workers found
+                    No suspended accounts
+                  </div>
+                ) : suspendedShown.length === 0 ? (
+                  <div className="text-center py-8 text-gray-500">
+                    No suspended account matches &ldquo;{suspendedSearch.trim()}&rdquo;
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {inactiveWorkersState.workers.map((worker) => (
+                    {suspendedShown.map((worker) => (
                       <div
                         key={worker.id}
                         className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200"
@@ -1373,12 +1592,12 @@ export default function AdminDashboard() {
                           onClick={() => reactivateWorker(worker.id)}
                           className="px-3 py-1.5 text-sm font-medium text-green-700 bg-green-50 border border-green-200 rounded-full hover:bg-green-100 hover:border-green-300 transition-colors"
                         >
-                          Reactivate
+                          Restore
                         </button>
                       </div>
                     ))}
-                    {inactiveWorkersState.total > inactiveWorkersState.workers.length && (
-                      <p className="text-center text-xs text-gray-500">Showing the first {inactiveWorkersState.workers.length} of {inactiveWorkersState.total}.</p>
+                    {suspendedShown.length < inactiveWorkersState.workers.length && (
+                      <p className="text-center text-xs text-gray-500">Showing {suspendedShown.length} of {inactiveWorkersState.workers.length}.</p>
                     )}
                   </div>
                 )}
@@ -1389,40 +1608,4 @@ export default function AdminDashboard() {
       )}
     </div>
   )
-}
-
-// ============================================================================
-// NOTICES (U1's outcome contract, frontend-components.md)
-// ============================================================================
-
-function noticeTitle(o: Exclude<ApiOutcome<unknown>, { kind: 'ok' }>): string {
-  switch (o.kind) {
-    case 'forbidden':
-      return 'Your account cannot use the admin search'
-    case 'rateLimited':
-      return 'Too many searches'
-    case 'unavailable':
-      return 'The search is temporarily unavailable'
-    case 'unauthenticated':
-      return 'Please sign in again'
-    default:
-      return 'The search could not be completed'
-  }
-}
-
-function noticeText(o: Exclude<ApiOutcome<unknown>, { kind: 'ok' }>): string {
-  switch (o.kind) {
-    case 'forbidden':
-      return 'This happens while impersonating a user or after a role change. The last results are kept.'
-    case 'rateLimited':
-      return `Retrying automatically in ${o.retryAfterSeconds} seconds. The last results are kept.`
-    case 'unavailable':
-      return 'Please try again in a moment. The last results are kept.'
-    case 'unauthenticated':
-      return 'Your session has ended.'
-    default: {
-      const fields = o.fields ? Object.entries(o.fields).map(([k, v]) => `${k}: ${v.join(', ')}`).join('; ') : ''
-      return `${fields || 'Something went wrong'}${o.requestId ? ` (request ${o.requestId})` : ''}.`
-    }
-  }
 }

@@ -9,6 +9,7 @@ import ParticipantDetailPanel from "./ParticipantDetailPanel";
 import EditParticipantModal from "./EditParticipantModal";
 import AddClientModal from "./AddClientModal";
 import RemoveClientModal from "./RemoveClientModal";
+import { ageFrom } from "@/lib/age";
 
 export interface ParticipantData {
   id: string;
@@ -34,6 +35,8 @@ export interface ParticipantData {
 interface ParticipantsMasterDetailProps {
   participants: ParticipantData[];
   showRelationship?: boolean;
+  /** Show the "Relationship with the client" dropdown (support coordinators). The client dashboard turns it off. */
+  askRelationship?: boolean;
   showRemove?: boolean;
   showAddButton?: boolean;
   title: string;
@@ -45,6 +48,7 @@ interface ParticipantsMasterDetailProps {
 export default function ParticipantsMasterDetail({
   participants: initialParticipants,
   showRelationship = true,
+  askRelationship = true,
   showRemove = false,
   showAddButton = true,
   title,
@@ -123,16 +127,7 @@ export default function ParticipantsMasterDetail({
     conditions?: string[];
     additionalInfo?: string | null;
   }) => {
-    // Compute age client-side from dateOfBirth
-    let age: number | undefined;
-    if (newParticipant.dateOfBirth) {
-      const [year, month, day] = newParticipant.dateOfBirth.split("-").map(Number);
-      const dob = new Date(year, month - 1, day);
-      const today = new Date();
-      age = today.getFullYear() - dob.getFullYear();
-      const m = today.getMonth() - dob.getMonth();
-      if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
-    }
+    const age = ageFrom(newParticipant.dateOfBirth);
 
     const startDate = new Date().toLocaleDateString("en-AU", {
       day: "numeric",
@@ -333,6 +328,7 @@ export default function ParticipantsMasterDetail({
         participant={getEditData()}
         onSave={handleSaveParticipant}
         showRelationship={showRelationship}
+        askRelationship={askRelationship}
       />
 
       {/* Remove Client Modal */}
@@ -349,6 +345,7 @@ export default function ParticipantsMasterDetail({
         onClose={() => setIsAddModalOpen(false)}
         onAdd={handleAddParticipant}
         showRelationship={showRelationship}
+        askRelationship={askRelationship}
         initialFirstName={clientName?.firstName}
         initialLastName={clientName?.lastName}
       />

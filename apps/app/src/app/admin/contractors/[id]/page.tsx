@@ -9,8 +9,12 @@ import ServiceSelectionModal from '@/components/modals/ServiceSelectionModal'
 import QuoteSelectionModal from '@/components/modals/QuoteSelectionModal'
 import { EXPERIENCE_OPTIONS, HOBBIES_OPTIONS, UNIQUE_SERVICE_OPTIONS, WHY_ENJOY_OPTIONS } from '@/constants/profileAnswers'
 import NextImage from 'next/image'
-import { useState, useCallback, useEffect } from 'react'
+import { Fragment, useState, useCallback, useEffect } from 'react'
+import type { MaskedBankAccount } from '@/lib/bankAccount'
+import { adminApi } from '@/lib/api/admin'
+import WorkerToolsLine, { toolServiceNamed } from './WorkerToolsLine'
 import './contractor-profile.css'
+import { captureElementImage, downloadDataUrl, profileFileName } from '@/lib/profileImage'
 
 interface WorkerProfile {
   id: string
@@ -27,6 +31,26 @@ interface WorkerProfile {
   hobbies?: string | null
   uniqueService?: string | null
   qualifications?: string | null
+  /** U2: the private home address (never on the card). */
+  homeAddress?: { streetLine: string | null; suburb: string; state: string; postcode: string } | null
+  /** U2: masked by the route; the full numbers never reach the browser. */
+  bankAccount?: MaskedBankAccount | null
+}
+
+/** The home address and bank account, for Remonta's own use: shown above the card, never in it. */
+function PrivateDetails({ homeAddress, bankAccount }: { homeAddress: WorkerProfile['homeAddress'] | null; bankAccount: MaskedBankAccount | null }) {
+  return (
+    <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm grid gap-3 sm:grid-cols-2" data-private="true">
+      <div>
+        <p className="font-semibold text-amber-900">Home address (private)</p>
+        <p className="text-amber-900">{homeAddress ? `${homeAddress.streetLine ? `${homeAddress.streetLine}, ` : ''}${homeAddress.suburb} ${homeAddress.state} ${homeAddress.postcode}` : 'Not provided'}</p>
+      </div>
+      <div>
+        <p className="font-semibold text-amber-900">Bank account</p>
+        <p className="text-amber-900">{bankAccount ? `${bankAccount.accountName}, ${bankAccount.bankName}, BSB •••${bankAccount.bsbLast3}, account •••${bankAccount.accountNumberLast3}` : 'Not provided'}</p>
+      </div>
+    </div>
+  )
 }
 
 interface ApiResponse {
@@ -46,6 +70,15 @@ export default function WorkerDetailPage() {
       const res = await fetch(`/api/admin/contractors/${workerId}`)
       if (!res.ok) throw new Error('Failed to fetch worker')
       return res.json()
+    },
+  })
+
+  // worker-tools (UR-9): the services with their tools, from apps/api; a failure leaves the tools lines out.
+  const { data: workerServices } = useQuery({
+    queryKey: ['worker-services', workerId],
+    queryFn: async () => {
+      const r = await adminApi.getWorkerServices(workerId)
+      return r.kind === 'ok' ? r.body.services : null
     },
   })
 
@@ -137,81 +170,34 @@ export default function WorkerDetailPage() {
       // Wait a bit for any pending renders
       await new Promise(resolve => setTimeout(resolve, 100))
 
-      // Dynamically import library
-      const { toJpeg } = await import('html-to-image')
-
       // Get the profile card element
       const element = document.querySelector('.profile-card') as HTMLElement
       if (!element) {
         throw new Error('Profile card not found')
       }
 
-      // Temporarily hide the "Change Photo" button for download
-      const changePhotoOverlay = document.querySelector('.photo-change-overlay') as HTMLElement
-      const originalDisplay = changePhotoOverlay?.style.display
-      if (changePhotoOverlay) {
-        changePhotoOverlay.style.display = 'none'
-      }
-
-      // Store original styles
-      const originalBoxShadow = element.style.boxShadow
-      const originalBorderRadius = element.style.borderRadius
-      const originalBackground = element.style.background
-
-      // Remove visual effects for cleaner image
-      element.style.boxShadow = 'none'
-      element.style.borderRadius = '0'
-      // Override the card's white background with the actual column colors so any
-      // gap at the very top (html-to-image rendering quirk) shows the correct colors
-      // instead of white. Left 35% = blue-gray, right 65% = dark navy.
-      element.style.background = 'linear-gradient(to right, #B1C3CD 35%, #0C1628 35%)'
-
       // Scroll element into view for accurate capture
       element.scrollIntoView({ block: 'start', behavior: 'instant' })
       await new Promise(resolve => setTimeout(resolve, 100))
 
-      // Explicitly set heights so columns fill the full card (fixes white-space issue
-      // when parent uses aspect-ratio instead of a definite height)
-      const cardHeight = element.offsetHeight
-      const contentEl = element.querySelector('.profile-content') as HTMLElement
-      const leftCol = element.querySelector('.profile-left-column') as HTMLElement
-      const rightCol = element.querySelector('.profile-right-column') as HTMLElement
-
-      const prevContentH = contentEl?.style.height ?? ''
-      const prevLeftH = leftCol?.style.height ?? ''
-      const prevRightH = rightCol?.style.height ?? ''
-
-      if (contentEl) contentEl.style.height = `${cardHeight}px`
-      if (leftCol) leftCol.style.height = `${cardHeight}px`
-      if (rightCol) rightCol.style.height = `${cardHeight}px`
-
-      // Generate JPEG from HTML with high quality
-      const dataUrl = await toJpeg(element, {
+      // Explicit heights so the columns fill the whole card (the parent uses aspect-ratio, not a definite height)
+      const cardHeight = `${element.offsetHeight}px`
+      const dataUrl = await captureElementImage(element, {
         quality: 0.95,
         pixelRatio: 3,
-        backgroundColor: '#ffffff',
+        settleMs: 0,
+        hide: ['.photo-change-overlay'],
+        styles: [
+          // The card's own colours behind any gap at the very top (an html-to-image quirk) instead of white:
+          // left 35% blue-grey, right 65% dark navy. No shadow or rounding in the image.
+          [element, { 'box-shadow': 'none', 'border-radius': '0', background: 'linear-gradient(to right, #B1C3CD 35%, #0C1628 35%)' }],
+          [element.querySelector<HTMLElement>('.profile-content'), { height: cardHeight }],
+          [element.querySelector<HTMLElement>('.profile-left-column'), { height: cardHeight }],
+          [element.querySelector<HTMLElement>('.profile-right-column'), { height: cardHeight }],
+        ],
       })
 
-      // Restore heights
-      if (contentEl) contentEl.style.height = prevContentH
-      if (leftCol) leftCol.style.height = prevLeftH
-      if (rightCol) rightCol.style.height = prevRightH
-
-      // Restore original styles
-      element.style.boxShadow = originalBoxShadow
-      element.style.borderRadius = originalBorderRadius
-      element.style.background = originalBackground
-      if (changePhotoOverlay) {
-        changePhotoOverlay.style.display = originalDisplay || ''
-      }
-
-      // Download JPEG
-      const lastInitial = data?.data?.lastName?.charAt(0) ?? '';
-      const fileName = `${data?.data?.firstName}${lastInitial}_Profile.jpeg`
-      const link = document.createElement('a')
-      link.download = fileName
-      link.href = dataUrl
-      link.click()
+      downloadDataUrl(dataUrl, profileFileName(data?.data?.firstName, data?.data?.lastName, 'jpeg'))
 
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : 'Unknown error'
@@ -389,6 +375,11 @@ export default function WorkerDetailPage() {
             </button>
           </div>
         </div>
+
+        {/* U2 (C21): private, for Remonta only. Outside .profile-card on purpose: the JPEG
+            download captures only the card, which is sent to clients. */}
+        <PrivateDetails homeAddress={worker.homeAddress ?? null} bankAccount={worker.bankAccount ?? null} />
+
 
         {/* CANVA-STYLE PROFILE CARD */}
         <div className="profile-card">
@@ -765,8 +756,13 @@ export default function WorkerDetailPage() {
                   )}
                 </div>
                 <div className="services-list">
-                  {servicesItems.map((service, index) => (
-                    <div key={index} className="service-item">
+                  {servicesItems.map((service, index) => {
+                    // worker-tools (UR-9): the tools under Cleaning and Home and Yard; not in the downloaded profile
+                    // (user, 2026-10-22).
+                    const withTools = isDownloadingPDF ? undefined : toolServiceNamed(workerServices ?? undefined, service)
+                    return (
+                    <Fragment key={index}>
+                    <div className="service-item">
                       <div className="service-bullet"></div>
                       <div className="service-text">
                         <span
@@ -801,7 +797,14 @@ export default function WorkerDetailPage() {
                         )}
                       </div>
                     </div>
-                  ))}
+                    {withTools && (
+                      <div style={{ paddingLeft: 'calc(9px + 0.875rem)', marginTop: '-0.25rem', marginBottom: '0.5rem', color: 'white' }}>
+                        <WorkerToolsLine service={withTools} />
+                      </div>
+                    )}
+                    </Fragment>
+                    )
+                  })}
                 </div>
               </div>
 

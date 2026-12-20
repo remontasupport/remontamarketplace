@@ -62,6 +62,13 @@ describe('each filter contributes its fragment with bound parameters', () => {
     expect(one.split('"specificAreas" &&').length - 1).toBe(1)
   })
 
+  it("state: the HOME suburb's only, no legacy fallback (R3.12, search-locations FR-7r)", () => {
+    expect(text(whereOf(q({ state: 'VIC' })))).toContain('al.state = <"VIC">')
+    expect(text(whereOf(q({ state: 'VIC' })))).not.toMatch(/p\.state/)
+    expect(() => q({ state: 'OT' })).toThrow()
+    expect(() => q({ state: 'nsw' })).toThrow()
+  })
+
   it('always the active condition, alone when nothing else applies (R3.10)', () => {
     expect(text(whereOf(q({})))).toBe(`u.status = 'ACTIVE'`)
   })
@@ -71,6 +78,7 @@ describe('G4: composition', () => {
   const arb = fc.record(
     {
       search: fc.constantFrom('a', 'b c'),
+      state: fc.constantFrom('NSW', 'QLD'),
       typeOfSupport: fc.constant('support-worker'),
       therapeuticSubcategories: fc.constant('x'),
       gender: fc.constantFrom('Male', 'Female'),
@@ -129,8 +137,15 @@ describe('the statement', () => {
     expect(text(searchStatement(q({ unplaced: 'true' }), undefined))).toContain('AND wl.id IS NULL')
     expect(text(unplacedCountStatement(q({ gender: 'Male' })))).toContain('AND wl.id IS NULL')
   })
-  it('city and state sort from the HOME locality with the legacy fallback (R5.1)', () => {
-    expect(text(searchStatement(q({ sortBy: 'city', sortOrder: 'asc' }), undefined))).toMatch(/ORDER BY COALESCE\(al\.suburb, p\.city\) ASC, p\.id ASC/)
-    expect(text(searchStatement(q({ sortBy: 'state' }), undefined))).toMatch(/ORDER BY COALESCE\(al\.state, p\.state\) DESC/)
+  it('the state combines with the suburb and with the unmapped list and its count (R3.12)', () => {
+    const near = text(searchStatement(q({ localityId: '42', state: 'NSW' }), 42))
+    expect(near).toContain('al.state = <"NSW">')
+    expect(near).toContain('AND wl.point IS NOT NULL')
+    expect(text(searchStatement(q({ unplaced: 'true', state: 'WA' }), undefined))).toMatch(/al\.state = <"WA">\)\s+AND wl\.id IS NULL/)
+    expect(text(unplacedCountStatement(q({ state: 'WA' })))).toContain('al.state = <"WA">')
+  })
+  it('city and state sort from the HOME locality only (R5.1, search-locations FR-7r)', () => {
+    expect(text(searchStatement(q({ sortBy: 'city', sortOrder: 'asc' }), undefined))).toMatch(/ORDER BY al\.suburb ASC, p\.id ASC/)
+    expect(text(searchStatement(q({ sortBy: 'state' }), undefined))).toMatch(/ORDER BY al\.state DESC/)
   })
 })

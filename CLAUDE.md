@@ -26,8 +26,8 @@ git checkout -b <type>/<short-name>      # fix/… feat/… u9/…
 ### 2. Verify locally, before pushing
 
 ```bash
-pnpm --filter @remonta/app run quality     # 144 type · 488 lint known · 83 tests (2026-10-02)
-pnpm --filter @remonta/web run quality     # 76 lint · strict tsc
+pnpm --filter @remonta/app run quality     # 56 type · 279 lint known · 286 tests (2026-10-21)
+pnpm --filter @remonta/web run quality     # 70 lint · strict tsc
 pnpm --filter @remonta/schemas run quality # P-1..P-5 boundaries
 pnpm --filter @remonta/api-contract run quality  # contract checks, openapi.json drift
 pnpm --filter @remonta/form-engine run quality   # form logic, P-7 boundary
@@ -142,7 +142,8 @@ prepares a fresh project once. Guide: `infra/README.md`; decisions: the code-gen
 ```
 Quality:   pnpm --filter @remonta/infra run quality   (lint · tsc · tests · render:check, no credentials)
 Deploy:    merge to main touching apps/api, packages, infra, lockfile → Actions "deploy-api" → STAGING only
-Promote:   Actions → deploy-api → Run workflow → stage=prod, imageTag=<sha that passed the preview checklist>
+Promote:   Actions → deploy-api → Run workflow → stage=prod, imageTag=<the FULL 40-character sha that passed the preview checklist>
+           (images are tagged with the full sha; a short sha fails the "image must already exist" guard and deploys nothing)
 Rollback:  the same dispatch with a previous sha; or Cloud Run → service → Revisions → route traffic back
 URL:       https://remonta-api[-staging]-<project number>.australia-southeast1.run.app  (no custom hostname yet)
 Health:    <url>/v1/health   (a contract `probe`: never shed, plain HTTP allowed -- Cloud Run's probes hit it)
@@ -152,8 +153,10 @@ Secrets:   Secret Manager remonta-api[-staging]-<NAME>   (add a version, then re
 Alerts:    Cloud Monitoring policies "<service> <name>" → support@remontaservices.com.au   (change one: edit infra/cloudrun/monitoring/<name>.json, merge, then `bash infra/cloudrun/apply-alerts.sh prod`; --dry-run shows the diff)
 Pause:     gcloud run services update remonta-api-staging --region australia-southeast1 --min-instances=0 --cpu-throttling
 Reach:     the app calls the api named by NEXT_PUBLIC_API_URL (Vercel scope: Preview → staging, Production → prod);
-           the worker sign-up publicly, the admin lists (worker search, user picker, suspended list) with a bearer
-           token the app mints at GET /api/auth/api-token from the session (docs/admin/README.md)
+           the worker sign-up publicly, the admin lists (worker search, user picker, suspended list) and the worker's
+           own profile read (GET /v1/worker/profile, docs/worker/README.md) with a bearer token the app mints at
+           GET /api/auth/api-token from the session (docs/admin/README.md); the worker searches for clients and the
+           marketing site, GET /v1/client/workers and GET /v1/public/workers (docs/search/README.md)
 ```
 
 Rules that have earned their place:
@@ -177,8 +180,9 @@ Promote the last known-good deployment in Vercel. Seconds, no rebuild.
 
 | Project | Deployment |
 |---|---|
-| `remonta-app` | `2ewmXaYfTHuo6fBcNpNoKS13yBhY` — https://vercel.com/remontas-projects/remonta-app/2ewmXaYfTHuo6fBcNpNoKS13yBhY (the `main` `48a8a7e` build, verified live 2026-10-09) |
-| `remontamarketplace` | `5y5Ffr8mtJgmE2pg12GviLo4Rz72` — https://vercel.com/remontas-projects/remontamarketplace/5y5Ffr8mtJgmE2pg12GviLo4Rz72 (the same merge, 2026-10-09) |
+| `remonta-app` | **current**: the `main` `5b6801f` production build (#197, short share links, 2026-12-17): https://vercel.com/remontas-projects/remonta-app/7ajVGefcFUqG4oFdHFPdYkw84Uwb. **Previous known-good:** the `main` `cba2cf4` build (#195): https://vercel.com/remontas-projects/remonta-app/QT7237N51w25smwkFMCWNE5QEr2b (open it in Vercel and Promote); the short links saved in Zoho (`/p/...`) do not open on it. Both need the api at `00293a5` or later (the dashboard Apply) |
+| `remontamarketplace` | **current**: the `main` `5b6801f` build: https://vercel.com/remontas-projects/remontamarketplace/3LqjhzK1mHyEXZgiQC32hqXqoh97. **Previous:** the `main` `cba2cf4` build: https://vercel.com/remontas-projects/remontamarketplace/HQWqunYYC8tboL46mzM6bsDpHHKK |
+| `remonta-api` (Cloud Run) | **current** (2026-12-17): image `e8a9d8ed7b6d6ad754f88a2bd4cfaf2d2cf51488` (#196: migration `20261217120000_worker_profiles_share_code`). **Previous known-good:** `36347a79222a7d64baa351a90445e33425b906d8` (#186); it ignores the `shareCode` column (which stays: its `down.sql` would end every short share link). An api before `00293a5` has no `applyForJob`, so the deployed app cannot apply on it; no image before `6551489` can run since U7 (it would select the dropped location columns). Roll back with the deploy-api dispatch naming the full sha (no space before it), or Cloud Run → Revisions → route traffic. |
 
 Re-record these before any unit that changes deployment settings. **Promote a
 deployment; do not redeploy a commit** — a rebuild can fail, an existing build cannot.
@@ -197,6 +201,27 @@ bash scripts/setup-new-machine.sh --verify # ... and runs every quality gate
 The three secret files (`apps/app/.env`, `apps/app/.env.local`, `apps/api/.env`) are not in git: restore
 them from the backup. Everything else, the AI-DLC record included (`aidlc-docs/`, `.aidlc-rule-details/`,
 `.brd/`), is in the repository. Then open Claude Code here and say "continue the AI-DLC".
+
+## Local development on real data (no Docker, no preview)
+
+Try a change on this machine, against a copy of real data, before any preview:
+
+```bash
+bash scripts/local/run-api.sh     # terminal 1: apps/api on http://127.0.0.1:4000 (builds first; --no-build to skip)
+bash scripts/local/run-app.sh     # terminal 2: apps/app on http://localhost:3000, calling that api
+```
+
+- **The database is a copy, never production.** `DEV_DATABASE_URL` in `apps/api/.env` is your own Neon branch of
+  the production auth database (Neon console → the production project → Branches → New branch from `main`, then its
+  connection string). "Reset from parent" refreshes it to today's data in seconds; break it freely. Without it the
+  scripts fall back to `REHEARSAL_DATABASE_URL` (rehearse-w1, shared with staging and every preview). Optional
+  `DEV_MAIN_DATABASE_URL`: a branch of the jobs database for the app's `DATABASE_URL`. The scripts refuse production hosts.
+- **Nothing leaves the machine.** The rows belong to real people, so `scripts/local/dev-env.sh` switches every outbound
+  path off: the api prints emails (sign-up codes included) in terminal 1 instead of sending them (`EMAIL_MODE=log`,
+  refused by the config in production and on Cloud Run); Blob, SMS, Zoho, n8n, Pusher and Upstash get dead values, so a
+  photo delete can never remove a production file. Photo uploads fail locally (no bucket).
+- **The database tests** (`*.int.test.ts`) still need a local PostGIS (below) or CI: they empty tables, so they refuse
+  any database that is not on localhost, a Neon branch included.
 
 ## apps/api: the backend service (local and CI only until deployed)
 
@@ -228,8 +253,9 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:55432/s1test GCS_API_
   `.env` points at production: `AUTH_DATABASE_URL=… DATABASE_URL=… DIRECT_DATABASE_URL=… UPSTASH_REDIS_REST_URL=
   UPSTASH_REDIS_REST_TOKEN= NEXT_PUBLIC_API_URL=http://127.0.0.1:4000 npx next dev`. Without `NEXT_PUBLIC_API_URL`
   the sign-up page shows "temporarily unavailable" (there is no other backend).
-- `pnpm --filter @remonta/api backfill:locations` and `backfill:onboarding`: the S1 backfills. Dry run by
-  default, `--apply` to write, `--report=<file>` for the full JSON. They read `apps/api/.env`.
+- `pnpm --filter @remonta/api backfill:onboarding`: the S1 backfill (`backfill:locations` was removed on 2026-10-29
+  with the legacy location columns: sign-up and the service-area save write `worker_locations`). Dry run by
+  default, `--apply` to write, `--report=<file>` for the full JSON. It reads `apps/api/.env`.
 
 ### Refreshing the suburb list (`au_localities`): every six months, or on request
 

@@ -4,7 +4,7 @@
 // The subpath, not the package index: the index re-exports older schemas with
 // tracked type errors, which would otherwise enter this package's strict tsc.
 import { ACCEPTED_IMAGE_TYPES } from '@remonta/schemas/image-type'
-import { emailAvailabilitySchema, emailCodeRequestSchema, emailCodeTicketSchema, emailCodeVerifySchema, workerRegistrationSchema } from '@remonta/schemas/schema/workerRegistrationSchema'
+import { AGREEMENT_MAX_BYTES, emailAvailabilitySchema, emailCodeRequestSchema, emailCodeTicketSchema, emailCodeVerifySchema, workerRegistrationSchema } from '@remonta/schemas/schema/workerRegistrationSchema'
 import * as z from 'zod'
 import { defineContract } from './define'
 import { meta } from './meta'
@@ -36,7 +36,16 @@ export const photoTicketResponseSchema = z.strictObject({
 })
 export type PhotoTicketResponse = z.infer<typeof photoTicketResponseSchema>
 
-export const photoConfirmSchema = z.strictObject({ photoUploadId: z.uuid() })
+// The signed Contractor Agreement's upload (signup-abn-agreement U1): the photo ticket's shape, a PDF only.
+export const agreementTicketRequestSchema = z.strictObject({
+  contentType: z.literal('application/pdf'),
+  sizeBytes: z.int().min(1).max(AGREEMENT_MAX_BYTES),
+})
+export type AgreementTicketRequest = z.infer<typeof agreementTicketRequestSchema>
+export const agreementTicketResponseSchema = photoTicketResponseSchema.omit({ photoUploadId: true }).extend({ uploadId: z.uuid() })
+export type AgreementTicketResponse = z.infer<typeof agreementTicketResponseSchema>
+
+export const photoConfirmSchema =z.strictObject({ photoUploadId: z.uuid() })
 
 export const localitySchema = z.strictObject({
   id: z.number().int().positive(),
@@ -46,6 +55,27 @@ export const localitySchema = z.strictObject({
   /** "Parramatta NSW 2150" -- what the autocomplete shows. */
   label: z.string(),
 })
+
+/**
+ * What one service will ask of the worker, by the dashboard's own rules (signup-abn-agreement, 2026-11-19): the groups
+ * the dashboard shows (Compliance, Trainings, Service documents, Additional credentials), required items only; an item
+ * that depends on the worker (a driver's licence with a vehicle) is `ifApplicable`. The sign-up's services notice.
+ */
+export const serviceRequirementsQuerySchema = z.strictObject({
+  categoryId: z.string().trim().min(1).max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Not a service'),
+  /** The chosen sub-services, comma-separated; none = the service as a whole. */
+  subcategoryIds: z
+    .string()
+    .max(2000)
+    .optional()
+    .transform((v) => (v ? v.split(',').map((s) => s.trim()).filter(Boolean) : []))
+    .pipe(z.array(z.string().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Not a sub-service')).max(30)),
+})
+export const serviceRequirementsPreviewSchema = z.strictObject({
+  service: z.string().max(200),
+  groups: z.array(z.strictObject({ title: z.string().max(60), items: z.array(z.strictObject({ name: z.string().max(200), ifApplicable: z.boolean() })).max(100) })).max(10),
+})
+export type ServiceRequirementsPreview = z.output<typeof serviceRequirementsPreviewSchema>
 
 /** A service the worker can offer, with only what the sign-up's services step shows. */
 export const serviceCategorySchema = z.strictObject({
@@ -64,6 +94,24 @@ export const registrationContract = defineContract('registration', {
     meta: meta({
       access: 'public',
       bot: 'none', // read-only, the same for everyone, cached
+      rateLimit: [
+        { per: 'ip', limit: 60, window: '1m' },
+        { per: 'global', limit: 3000, window: '1m' },
+      ],
+      maxBodyKb: 1,
+      cacheSeconds: 300,
+    }),
+  },
+
+  listServiceRequirements: {
+    method: 'GET',
+    path: '/v1/service-requirements',
+    summary: "What one service (with its chosen sub-services) will ask of a worker, by the dashboard's rules: compliance, trainings, the service's documents, additional credentials; required items only. For the sign-up's services notice.",
+    query: serviceRequirementsQuerySchema,
+    responses: { 200: serviceRequirementsPreviewSchema },
+    meta: meta({
+      access: 'public',
+      bot: 'none', // read-only, the same for everyone, cached; the catalogue is public on the sign-up already
       rateLimit: [
         { per: 'ip', limit: 60, window: '1m' },
         { per: 'global', limit: 3000, window: '1m' },
@@ -100,7 +148,7 @@ export const registrationContract = defineContract('registration', {
   checkEmailAvailability: {
     method: 'POST',
     path: '/v1/registrations/worker/email-availability',
-    summary: 'Whether an address can sign up (no account yet). Asked when the email field loses focus. One indexed lookup, nothing else.',
+    summary: 'Whether an address can sign up (no account yet). Asked once typing pauses on a valid address or the email field loses focus. One indexed lookup, nothing else.',
     body: { kind: 'json', schema: emailAvailabilitySchema },
     responses: { 200: z.strictObject({ available: z.boolean() }) },
     meta: meta({
@@ -157,6 +205,23 @@ export const registrationContract = defineContract('registration', {
     meta: meta({
       access: 'public',
       bot: 'none', // the limits bound tickets; an unused ticket costs nothing but a signing call
+      rateLimit: [
+        { per: 'ip', limit: 10, window: '1h' },
+        { per: 'global', limit: 300, window: '1h' },
+      ],
+      maxBodyKb: 1,
+    }),
+  },
+
+  createAgreementUploadTicket: {
+    method: 'POST',
+    path: '/v1/registrations/worker/agreement-tickets',
+    summary: 'A ticket to upload the signed Contractor Agreement (a PDF, at most 5 MB) straight to storage for ten minutes. Nothing is stored until the sign-up is submitted.',
+    body: { kind: 'json', schema: agreementTicketRequestSchema },
+    responses: { 201: agreementTicketResponseSchema },
+    meta: meta({
+      access: 'public',
+      bot: 'none', // as the photo ticket: the limits bound tickets; an unused ticket costs nothing but a signing call
       rateLimit: [
         { per: 'ip', limit: 10, window: '1h' },
         { per: 'global', limit: 300, window: '1h' },

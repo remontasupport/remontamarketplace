@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth.config";
-import { generateShareToken } from '@/lib/shareToken';
+import { sharePathFor } from '@/lib/profileData';
 import { UserRole } from '@/types/auth';
 
 /**
  * POST /api/share/generate
- * Generate a share token for a worker profile
+ * The path of a worker's permanent share link (lib/shareLink.ts), from their user id
  * Requires admin authentication
  */
 export async function POST(request: NextRequest) {
@@ -22,27 +22,32 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { userId, expiryTime } = body;
+    const { userId } = body;
 
-    if (!userId) {
+    if (typeof userId !== 'string' || !userId) {
       return NextResponse.json(
         { success: false, error: 'userId is required' },
         { status: 400 }
       );
     }
 
-    // Generate the token (default: 30 days)
-    const token = await generateShareToken(userId, expiryTime || '30d');
+    const path = await sharePathFor({ userId });
+    if (!path) {
+      return NextResponse.json(
+        { success: false, error: 'No active worker with this account' },
+        { status: 404 }
+      );
+    }
 
     return NextResponse.json({
       success: true,
-      token
+      path
     });
 
   } catch (error) {
-    console.error('Error generating share token:', error);
+    console.error('Error making a share link:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to generate token' },
+      { success: false, error: 'Failed to make the link' },
       { status: 500 }
     );
   }

@@ -11,7 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { useCategories } from "@/hooks/queries/useCategories";
+import { useCatalogue } from "@/features/forms/adapters/useServiceCategories";
+import { serviceLabel } from "@/lib/serviceLabel";
 
 interface AddServiceDialogProps {
   open: boolean;
@@ -29,7 +30,7 @@ export function AddServiceDialog({
   const [tempSelected, setTempSelected] = useState<string[]>([]);
 
   // Fetch categories from database
-  const { data: categories, isLoading } = useCategories();
+  const { data: categories, isLoading } = useCatalogue();
 
   // Transform categories to service options with priority ordering
   const serviceOptions = useMemo(() => {
@@ -138,7 +139,7 @@ export function AddServiceDialog({
                       htmlFor={service.id}
                       className="text-base font-poppins font-semibold text-gray-900 cursor-pointer"
                     >
-                      {service.title}
+                      {serviceLabel(service.title)}
                     </Label>
                     <p className="text-sm text-gray-600 font-poppins mt-1 leading-relaxed">
                       {service.description}

@@ -10,23 +10,28 @@ import {
   adminContract,
   createClient,
   serializeCanonical,
-  type ErrorResponse,
+  type AdminWorkerServices,
+  type RatesRead,
+  type DocumentLink,
+  type DocumentVersionList,
+  type RequesterDetail,
+  type RequesterListQuery,
+  type RequesterListResponse,
+  type RequestStatus,
   type SuspendedListQuery,
   type SuspendedListResponse,
   type UserListResponse,
   type UserSearchQuery,
+  type WorkerActivation,
   type WorkerSearchQuery,
   type WorkerSearchResponse,
+  type WorkerSuspension,
 } from '@remonta/api-contract'
+import type { ServiceRequestStatus } from '@remonta/schemas/data/serviceRequests'
+import { failure, type ApiOutcome } from './outcome'
 import { createTokenSource, Unauthenticated, type TokenSource } from './token'
 
-export type ApiOutcome<T> =
-  | { kind: 'ok'; body: T }
-  | { kind: 'unauthenticated' }
-  | { kind: 'forbidden' }
-  | { kind: 'rateLimited'; retryAfterSeconds: number }
-  | { kind: 'unavailable' }
-  | { kind: 'failed'; status: number; requestId?: string; fields?: Record<string, string[]> }
+export type { ApiOutcome } from './outcome'
 
 export interface CallOptions {
   /** `reload` skips the browser cache and the api's memo (the refresh button, after an admin action). */
@@ -38,6 +43,26 @@ export interface AdminApi {
   searchWorkers(query: WorkerSearchQuery, opts?: CallOptions): Promise<ApiOutcome<WorkerSearchResponse>>
   listUsers(query: UserSearchQuery, opts?: CallOptions): Promise<ApiOutcome<UserListResponse>>
   listSuspendedWorkers(query: SuspendedListQuery, opts?: CallOptions): Promise<ApiOutcome<SuspendedListResponse>>
+  /** worker-tools (UR-9): one worker's services and their tools, by the worker profile id. */
+  getWorkerServices(workerId: string, opts?: CallOptions): Promise<ApiOutcome<AdminWorkerServices>>
+  /** worker-rates: one worker's rates (every field null when not saved), by the worker profile id. */
+  getWorkerRates(workerId: string, opts?: CallOptions): Promise<ApiOutcome<RatesRead>>
+  /** worker-activation U2 (A1): the admin's activation flag. Since 2026-10-28 the public worker list no longer reads it (it lists every unsuspended worker); sign-in is untouched. */
+  setWorkerActivation(workerId: string, activated: boolean): Promise<ApiOutcome<WorkerActivation>>
+  /** worker-activation U2 (A4, A5): suspend the account (no sign-in) or restore it; the activation flag is untouched. */
+  setWorkerSuspension(workerId: string, suspended: boolean): Promise<ApiOutcome<WorkerSuspension>>
+  /** admin-clients U2 (A5): clients or support coordinators, by role, filtered and paged. */
+  listRequesters(query: RequesterListQuery, opts?: CallOptions): Promise<ApiOutcome<RequesterListResponse>>
+  /** One client or coordinator with their participants and requests (each read is audited by the api). */
+  getRequester(userId: string, opts?: CallOptions): Promise<ApiOutcome<RequesterDetail>>
+  /** Any status on one request; the api tells the CRM. */
+  setRequestStatus(requestId: string, status: ServiceRequestStatus): Promise<ApiOutcome<RequestStatus>>
+  /** document-history U2: one worker's past documents (newest first), by the worker profile id. */
+  listDocumentVersions(workerId: string, opts?: CallOptions): Promise<ApiOutcome<DocumentVersionList>>
+  /** A five-minute link to open one past document. */
+  getDocumentVersionLink(versionId: string): Promise<ApiOutcome<DocumentLink>>
+  /** Delete one past document for good (the api audits it and removes the file). */
+  deleteDocumentVersion(versionId: string): Promise<ApiOutcome<{ versionId: string }>>
   /** The canonical query string of a search (R8.5): what the URL bar and the cache key carry. */
   canonicalSearch(query: WorkerSearchQuery): string
 }
@@ -48,13 +73,15 @@ export interface AdminApiDeps {
   fetch?: typeof globalThis.fetch
 }
 
-type EntryName = 'searchWorkers' | 'listUsers' | 'listSuspendedWorkers'
+type QueryEntryName = 'searchWorkers' | 'listUsers' | 'listSuspendedWorkers' | 'listRequesters'
+type EntryName = QueryEntryName | 'getWorkerServices' | 'getWorkerRates' | 'setWorkerActivation' | 'setWorkerSuspension' | 'getRequester' | 'setRequestStatus' | 'listDocumentVersions' | 'getDocumentVersionLink' | 'deleteDocumentVersion'
+const QUERY_ENTRIES: ReadonlySet<EntryName> = new Set<EntryName>(['searchWorkers', 'listUsers', 'listSuspendedWorkers', 'listRequesters'])
 
 export function createAdminApi(deps: AdminApiDeps): AdminApi {
   const doFetch = deps.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init))
   let warned = false
 
-  function canonical(name: EntryName, query: unknown): Record<string, string> | { fields: Record<string, string[]> } {
+  function canonical(name: QueryEntryName, query: unknown): Record<string, string> | { fields: Record<string, string[]> } {
     const schema = adminContract.entries[name].query
     const parsed = schema.safeParse(query ?? {})
     if (!parsed.success) {
@@ -68,7 +95,7 @@ export function createAdminApi(deps: AdminApiDeps): AdminApi {
     return Object.fromEntries(new URLSearchParams(serializeCanonical(parsed.data as Record<string, unknown>)))
   }
 
-  async function call<T>(name: EntryName, query: unknown, opts?: CallOptions): Promise<ApiOutcome<T>> {
+  async function call<T>(name: EntryName, query: unknown, opts?: CallOptions, params?: Record<string, string>, body?: unknown): Promise<ApiOutcome<T>> {
     if (!deps.baseUrl) {
       if (!warned) {
         warned = true
@@ -76,8 +103,9 @@ export function createAdminApi(deps: AdminApiDeps): AdminApi {
       }
       return { kind: 'unavailable' }
     }
-    const q = canonical(name, query)
-    if ('fields' in q && typeof q.fields === 'object') return { kind: 'failed', status: 400, fields: q.fields as Record<string, string[]> }
+    // An entry with path parameters (getWorkerServices, the two switches) has no query to make canonical.
+    const q = QUERY_ENTRIES.has(name) ? canonical(name as QueryEntryName, query) : undefined
+    if (q && 'fields' in q && typeof q.fields === 'object') return { kind: 'failed', status: 400, fields: q.fields as Record<string, string[]> }
     const reload = opts?.cache === 'reload'
     const client = createClient(adminContract, {
       baseUrl: deps.baseUrl,
@@ -93,7 +121,7 @@ export function createAdminApi(deps: AdminApiDeps): AdminApi {
       }
       let res: Awaited<ReturnType<(typeof client)[EntryName]>>
       try {
-        res = await client[name]({ query: q } as never, { signal: opts?.signal, headers: { authorization: `Bearer ${token}` } })
+        res = await client[name]((q ? { query: q } : { ...(params ? { params } : {}), ...(body !== undefined ? { body } : {}) }) as never, { signal: opts?.signal, headers: { authorization: `Bearer ${token}` } })
       } catch (err) {
         if (opts?.signal?.aborted) throw err
         return { kind: 'unavailable' }
@@ -112,19 +140,23 @@ export function createAdminApi(deps: AdminApiDeps): AdminApi {
     searchWorkers: (query, opts) => call('searchWorkers', query, opts),
     listUsers: (query, opts) => call('listUsers', query, opts),
     listSuspendedWorkers: (query, opts) => call('listSuspendedWorkers', query, opts),
+    getWorkerServices: (workerId, opts) => call('getWorkerServices', undefined, opts, { workerId }),
+    getWorkerRates: (workerId, opts) => call('getWorkerRates', undefined, opts, { workerId }),
+    // Writes are never cached: the browser does not cache a PUT, and the api answers no-store.
+    setWorkerActivation: (workerId, activated) => call('setWorkerActivation', undefined, undefined, { workerId }, { activated }),
+    setWorkerSuspension: (workerId, suspended) => call('setWorkerSuspension', undefined, undefined, { workerId }, { suspended }),
+    listRequesters: (query, opts) => call('listRequesters', query, opts),
+    getRequester: (userId, opts) => call('getRequester', undefined, opts, { userId }),
+    setRequestStatus: (requestId, status) => call('setRequestStatus', undefined, undefined, { requestId }, { status }),
+    listDocumentVersions: (workerId, opts) => call('listDocumentVersions', undefined, opts, { workerId }),
+    // A link expires in five minutes: never from the browser cache.
+    getDocumentVersionLink: (versionId) => call('getDocumentVersionLink', undefined, { cache: 'reload' }, { versionId }),
+    deleteDocumentVersion: (versionId) => call('deleteDocumentVersion', undefined, undefined, { versionId }),
     canonicalSearch: (query) => {
       const q = canonical('searchWorkers', query)
       return 'fields' in q && typeof q.fields === 'object' ? '' : new URLSearchParams(q as Record<string, string>).toString()
     },
   }
-}
-
-function failure<T>(status: number, body: ErrorResponse | null, retryAfterSeconds?: number): ApiOutcome<T> {
-  if (status === 401) return { kind: 'unauthenticated' }
-  if (status === 403) return { kind: 'forbidden' }
-  if (status === 429) return { kind: 'rateLimited', retryAfterSeconds: retryAfterSeconds ?? 5 }
-  if (status === 503) return { kind: 'unavailable' }
-  return { kind: 'failed', status, requestId: body?.error.requestId, fields: body?.error.fields }
 }
 
 /** The page's token source: one per page load (R5.2). */

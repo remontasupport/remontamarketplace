@@ -1,11 +1,12 @@
 // Test harness: the real app (createApp) with fakes for the ports.
 import type { Contract, PublicEndpoint, RateWindow, Role } from '@remonta/api-contract'
+import { Writable } from 'node:stream'
 import type { FastifyInstance } from 'fastify'
 import { createApp, type AppOptions } from '../src/app'
 import type { Authenticator, Principal } from '../src/platform/auth/authenticator'
 import type { CaptchaOutcome, CaptchaVerifier } from '../src/platform/captcha/captcha'
 import type { HandlerSet } from '../src/platform/contract/handlers'
-import type { RateDecision, RateLimiter } from '../src/platform/rate-limit/rate-limiter'
+import type { RateDecision, RateHit, RateLimiter } from '../src/platform/rate-limit/rate-limiter'
 
 export class FakeRateLimiter implements RateLimiter {
   mode: 'allow' | 'deny' | 'down' = 'allow'
@@ -14,6 +15,14 @@ export class FakeRateLimiter implements RateLimiter {
     this.keys.push(key)
     if (this.mode === 'down') throw new Error('store unreachable')
     return { allowed: this.mode === 'allow', retryAfter: 42 }
+  }
+  /** Calls made through hitMany (one per request): proves the rules go in one round trip. */
+  batches = 0
+  async hitMany(hits: readonly RateHit[]): Promise<RateDecision[]> {
+    this.batches++
+    const out: RateDecision[] = []
+    for (const h of hits) out.push(await this.hit(h.key, h.limit, h.window))
+    return out
   }
 }
 
@@ -27,15 +36,18 @@ export class FakeCaptcha implements CaptchaVerifier {
   }
 }
 
-/** Reads the caller from `x-test-principal: <userId>:<ROLE>`. */
+/** Reads the caller from `x-test-principal: <userId>:<ROLE>[:<impersonating admin id>]`. */
 export class FakeAuthenticator implements Authenticator {
   async authenticate(headers: Record<string, string | string[] | undefined>): Promise<Principal | null> {
     const h = headers['x-test-principal']
     if (typeof h !== 'string') return null
-    const [userId, role] = h.split(':')
-    return userId && role ? { userId, role: role as Role } : null
+    const [userId, role, impersonatorId] = h.split(':')
+    return userId && role ? { userId, role: role as Role, ...(impersonatorId ? { impersonatorId } : {}) } : null
   }
 }
+
+/** The header FakeAuthenticator reads for a WORKER principal (the worker area, U1). */
+export const workerToken = (userId: string): Record<string, string> => ({ 'x-test-principal': `${userId}:WORKER` })
 
 export interface TestApp {
   fastify: FastifyInstance
@@ -54,6 +66,10 @@ export async function testApp(opts: {
   authenticator?: Authenticator
   /** The response memo and the entries bound to it (U2). */
   memo?: AppOptions['deps']['memo']
+  /** Capture the log lines (parsed JSON) instead of silencing them. */
+  logs?: Record<string, unknown>[]
+  /** IPs the per-IP rules skip (RATE_LIMIT_EXEMPT_IPS). */
+  exemptIps?: ReadonlySet<string>
 }): Promise<TestApp> {
   const rateLimiter = new FakeRateLimiter()
   const captcha = new FakeCaptcha()
@@ -62,8 +78,19 @@ export async function testApp(opts: {
     contracts: opts.contracts,
     handlerSets: opts.handlerSets,
     publicEndpoints: opts.publicEndpoints ?? [],
-    deps: { rateLimiter, captcha, authenticator: opts.authenticator ?? new FakeAuthenticator(), memo: opts.memo },
+    deps: { rateLimiter, captcha, authenticator: opts.authenticator ?? new FakeAuthenticator(), memo: opts.memo, exemptIps: opts.exemptIps },
     shedder: opts.shedder,
+    ...(opts.logs
+      ? {
+          logLevel: 'info',
+          logStream: new Writable({
+            write(chunk, _enc, cb) {
+              for (const line of String(chunk).split('\n')) if (line.trim()) opts.logs!.push(JSON.parse(line) as Record<string, unknown>)
+              cb()
+            },
+          }),
+        }
+      : {}),
   })
   return { fastify: app.getHttpAdapter().getInstance() as unknown as FastifyInstance, rateLimiter, captcha, close: () => app.close() }
 }

@@ -15,7 +15,7 @@
 //   10b private caching (privateCacheSeconds): ETag, 304, and the response memo (U2)
 //   11 error mapping                                            (error handler, app.ts)
 import { createHash } from 'node:crypto'
-import { serializeCanonical, type EntryDef, type RateLimitRule } from '@remonta/api-contract'
+import { friendlyError, serializeCanonical, type EntryDef, type RateLimitRule } from '@remonta/api-contract'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import type * as z from 'zod'
 import { RequestAudit } from '../audit'
@@ -32,14 +32,26 @@ export interface PipelineDeps {
   authenticator: Authenticator
   /** The response memo and the entry ids (`area.name`) that use it (U2, D16). */
   memo?: { store: ResponseMemo; entries: ReadonlySet<string> }
+  /**
+   * Client IPs the per-IP rules do not count (config RATE_LIMIT_EXEMPT_IPS: a staging drill's load
+   * generator, U1 worker-area). Per-user and global rules still apply; empty in production.
+   */
+  exemptIps?: ReadonlySet<string>
 }
 
 export function buildRouteHandler(id: string, entry: EntryDef, handler: Handler<EntryDef>, deps: PipelineDeps) {
   const m = entry.meta
 
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    // 3. Rate limit, before anything costly. Per-user rules wait for step 5.
-    await enforceLimits(id, m.rateLimit.filter((r) => r.per !== 'user'), request, null, deps.rateLimiter)
+    // 3. Rate limit, before anything costly. Per-user rules wait for step 5. A probe
+    //    (the health check) never pays the limiter (U1 worker-area R6.1): its liveness
+    //    path has no database dependency of its own. A signed-in entry without a CAPTCHA
+    //    (every worker and admin entry) checks all its rules in one round trip after the
+    //    token check, which is local (audit P1): the IP rules still answer first.
+    const oneTrip = !m.probe && m.bot === 'none' && m.access !== 'public'
+    const ipRules = m.rateLimit.filter((r) => r.per !== 'user')
+    const userRules = m.rateLimit.filter((r) => r.per === 'user')
+    if (!m.probe && !oneTrip) await enforceLimits(id, ipRules, request, null, deps)
 
     // 4. Bot check. The token is read from the raw body before validation, so an
     //    automated request is turned away without its payload being examined.
@@ -48,7 +60,7 @@ export function buildRouteHandler(id: string, entry: EntryDef, handler: Handler<
       const outcome = await deps.captcha.verify(token, m.bot.captcha.action, request.ip)
       if (!outcome.ok) {
         request.log.warn({ entry: id, captcha: outcome.reason, detail: outcome.detail }, 'captcha refused')
-        throw new ApiError(outcome.reason === 'unavailable' ? 503 : 403, `captcha ${outcome.reason}`)
+        throw new ApiError(outcome.reason === 'unavailable' ? 503 : 403, `captcha ${outcome.reason}`, undefined, undefined, outcome.reason === 'unavailable' ? 'captcha' : undefined)
       }
     }
 
@@ -57,6 +69,11 @@ export function buildRouteHandler(id: string, entry: EntryDef, handler: Handler<
     let principal: Principal | null = null
     if (m.access !== 'public') {
       principal = await deps.authenticator.authenticate(request.headers)
+      if (oneTrip) {
+        // The per-user rules count only an admitted caller, as when they ran after the role check.
+        const admitted = principal !== null && (m.access.roles as readonly string[]).includes(principal.role)
+        await enforceLimits(id, admitted ? [...ipRules, ...userRules] : ipRules, request, admitted ? principal : null, deps)
+      }
       if (!principal) {
         request.log.warn({ entry: id, auth: 'rejected' }, 'auth rejected')
         throw new ApiError(401)
@@ -65,7 +82,7 @@ export function buildRouteHandler(id: string, entry: EntryDef, handler: Handler<
       // handler's lines, the response line. Ids only, never a name or an email.
       request.log = request.log.child({ userId: principal.userId, ...(principal.impersonatorId ? { impersonatorId: principal.impersonatorId } : {}) })
       if (!m.access.roles.includes(principal.role)) throw new ApiError(403, `role ${principal.role} not in ${m.access.roles.join(',')}`)
-      await enforceLimits(id, m.rateLimit.filter((r) => r.per === 'user'), request, principal, deps.rateLimiter)
+      if (!m.probe && !oneTrip) await enforceLimits(id, userRules, request, principal, deps)
     }
 
     // 7. Input validation.
@@ -75,6 +92,8 @@ export function buildRouteHandler(id: string, entry: EntryDef, handler: Handler<
     let files: Record<string, UploadedFile> | undefined
     if (entry.body?.kind === 'json') body = parse(entry.body.schema, request.body, 'body')
     else if (entry.body?.kind === 'multipart') files = await readFiles(request, entry.body.files)
+    // An entry that declares no body refuses one, as for params and query (2026-10-14: the first body-less write, DELETE).
+    else parse(undefined, request.body ?? {}, 'body')
 
     // 7b. The memo (U2, R8.3): the same valid question within the window is answered
     //     from memory. `Cache-Control: no-cache` on the request bypasses the lookup; the
@@ -125,18 +144,28 @@ export function buildRouteHandler(id: string, entry: EntryDef, handler: Handler<
   }
 }
 
-async function enforceLimits(id: string, rules: readonly RateLimitRule[], request: FastifyRequest, principal: Principal | null, limiter: RateLimiter) {
-  for (const r of rules) {
+async function enforceLimits(id: string, rules: readonly RateLimitRule[], request: FastifyRequest, principal: Principal | null, deps: Pick<PipelineDeps, 'rateLimiter' | 'exemptIps'>) {
+  // An exempt IP (a staging drill's load generator) skips the per-IP rules only; its per-user and global rules run as for anyone.
+  const applied = rules.filter((r) => !(r.per === 'ip' && deps.exemptIps?.has(request.ip)))
+  if (applied.length === 0) return
+  const hits = applied.map((r) => {
     const who = r.per === 'ip' ? request.ip : r.per === 'user' ? (principal?.userId ?? 'anonymous') : '*'
-    let decision
-    try {
-      decision = await limiter.hit(`${id}:${r.per}:${who}:${r.limit}/${r.window}`, r.limit, r.window)
-    } catch (err) {
-      // Fails closed: without the counter we cannot know the caller is within limits.
-      request.log.error({ err, entry: id }, 'rate limiter unavailable')
-      throw new ApiError(503, 'rate limiter unavailable')
-    }
-    if (!decision.allowed) throw new ApiError(429, `rate limit ${r.per} ${r.limit}/${r.window}`, undefined, { 'retry-after': String(decision.retryAfter) })
+    return { key: `${id}:${r.per}:${who}:${r.limit}/${r.window}`, limit: r.limit, window: r.window }
+  })
+  let decisions
+  try {
+    // Every rule in one round trip (audit P1).
+    decisions = await deps.rateLimiter.hitMany(hits)
+  } catch (err) {
+    // Fails closed: without the counter we cannot know the caller is within limits.
+    request.log.error({ err, entry: id, reason: 'limiter' }, 'rate limiter unavailable')
+    throw new ApiError(503, 'rate limiter unavailable', undefined, undefined, 'limiter')
+  }
+  // The first rule refused, in the declared order, answers (as when they ran one by one).
+  const denied = applied.findIndex((_r, i) => !decisions[i]?.allowed)
+  if (denied >= 0) {
+    const r = applied[denied]!
+    throw new ApiError(429, `rate limit ${r.per} ${r.limit}/${r.window}`, undefined, { 'retry-after': String(decisions[denied]!.retryAfter) })
   }
 }
 
@@ -145,7 +174,8 @@ function parse(schema: z.ZodType | undefined, input: unknown, where: string): un
     if (input && typeof input === 'object' && Object.keys(input).length > 0) throw new ApiError(400, `unexpected ${where}`, { [where]: ['Not accepted here'] })
     return undefined
   }
-  const r = schema.safeParse(input)
+  // Plain-English messages where the schema names none (2026-10-14): the same wording the page shows.
+  const r = schema.safeParse(input, { error: friendlyError })
   if (r.success) return r.data
   const fields: Record<string, string[]> = {}
   for (const issue of r.error.issues) {

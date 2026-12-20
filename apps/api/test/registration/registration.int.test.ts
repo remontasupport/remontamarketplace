@@ -3,7 +3,7 @@
 // only for the CAPTCHA, the rate limiter and the breached-password service.
 // Runs only when TEST_DATABASE_URL points at localhost.
 import { randomUUID } from 'node:crypto'
-import { adminContract, contracts, platformContract, type PublicEndpoint } from '@remonta/api-contract'
+import { contracts, registrationContract, type PublicEndpoint } from '@remonta/api-contract'
 import publicEndpoints from '@remonta/api-contract/public-endpoints.json'
 import { CONSENT_WORDING_VERSION, workerRegistrationSchema } from '@remonta/schemas/schema/workerRegistrationSchema'
 import pino from 'pino'
@@ -15,7 +15,7 @@ import { LocalityDirectory } from '../../src/modules/localities/locality-directo
 import type { BreachCheck } from '../../src/modules/registration/adapters/pwned-passwords'
 import { EMAIL_CODE_MESSAGES } from '../../src/modules/registration/application/email-code'
 import { EMAIL_NOT_VERIFIED } from '../../src/modules/registration/application/register-worker'
-import { EMAIL_CODE_TTL_MS, signEmailCode } from '../../src/modules/registration/domain/email-code'
+import { EMAIL_CODE_TTL_MS, signEmailCode, VERIFIED_EMAIL_GRACE_MS } from '../../src/modules/registration/domain/email-code'
 import { registrationHandlers } from '../../src/modules/registration/registration.handlers'
 import type { Email } from '../../src/platform/email/mailer'
 import { PermanentFailure } from '../../src/platform/errors'
@@ -79,7 +79,7 @@ describe.skipIf(!local)('registration on PostGIS', () => {
     })
     t = await testApp({
       contracts,
-      handlerSets: [unreachableHandlers(platformContract), unreachableHandlers(adminContract), handlers],
+      handlerSets: [...contracts.filter((c) => c !== registrationContract).map(unreachableHandlers), handlers],
       publicEndpoints: publicEndpoints as PublicEndpoint[],
     })
   })
@@ -283,6 +283,23 @@ describe.skipIf(!local)('registration on PostGIS', () => {
       expect(badCode.json().error.fields).toEqual(badCodeNew.json().error.fields)
     })
 
+    it('a verified address stays verified for the sign-up after the code\'s ten minutes, up to the grace (2026-11-19)', async () => {
+      const proofAged = (email: string, ageMs: number) => {
+        const expiresAt = Date.now() - ageMs
+        return { email, emailVerification: { token: signEmailCode(CODE_SECRET, { email, code: '123456', expiresAt }), expiresAt, code: '123456' } }
+      }
+      const late = email()
+      const ok = await register(await body(proofAged(late, 15 * 60_000))) // finished the form 25 minutes after the code was sent
+      expect(ok.statusCode).toBe(202)
+      expect(await db.user.count({ where: { email: late } })).toBe(1)
+
+      const tooLate = email()
+      const refused = await register(await body(proofAged(tooLate, VERIFIED_EMAIL_GRACE_MS + 60_000)))
+      expect(refused.statusCode).toBe(400)
+      expect(refused.json().error.fields).toEqual({ emailVerification: [EMAIL_NOT_VERIFIED] })
+      expect(await db.user.count({ where: { email: tooLate } })).toBe(0)
+    })
+
     it('a sign-up without the proof is refused by the contract, naming the field', async () => {
       const b = await body()
       const res = await register({ ...b, emailVerification: undefined })
@@ -323,12 +340,6 @@ describe.skipIf(!local)('registration on PostGIS', () => {
         firstName: 'Mary-Jane',
         lastName: "O'Connor",
         mobile: '+61412345678',
-        location: 'Parramatta, NSW 2150',
-        city: 'Parramatta',
-        state: 'NSW',
-        postalCode: '2150',
-        latitude: parramatta.latitude,
-        longitude: parramatta.longitude,
         isPublished: false,
         verificationStatus: 'NOT_STARTED',
         consentWordingVersion: CONSENT_WORDING_VERSION,

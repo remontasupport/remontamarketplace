@@ -148,9 +148,6 @@ export async function adminHarness(domain: string, opts: { workers?: number; see
             age,
             languages,
             abn: { workerEngagementType: { type: workerType, signed: true } },
-            city: loc?.suburb ?? 'Nowhere',
-            state: loc?.state ?? 'XX',
-            postalCode: loc?.postcode ?? '0000',
             updatedAt: new Date(Date.now() - i * 1000),
             createdAt: new Date(Date.now() - i * 60_000),
             workerServices: {

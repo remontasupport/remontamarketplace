@@ -9,14 +9,21 @@ import ServiceSelectionModal from "@/components/modals/ServiceSelectionModal";
 import UniqueServiceSelectionModal from "@/components/modals/UniqueServiceSelectionModal";
 import InfoItemSelectionModal from "@/components/modals/InfoItemSelectionModal";
 import { LANGUAGES, CULTURAL_BACKGROUNDS, RELIGIONS, INTERESTS } from "@/constants/moreInfoOptions";
+import type { RatesView } from "@remonta/api-contract";
+import { formatRate, RATE_ROWS, savedRates } from "@/lib/rates";
+import { categoryLabel as formatCategoryName, experienceAreaName, formatTime, jobYears } from "@/features/worker/resume";
 
 interface WorkerProfileViewProps {
   profile: any;
   services: any[];
   qualifications: any[];
   additionalInfo: any;
+  /** worker-rates: shown on the admin's view only, and only when the worker saved some. */
+  rates?: RatesView | null;
   isAdminView?: boolean;
   isPublicView?: boolean;
+  /** apply-profile-image: everything shown, nothing to open: every experience area open, without the arrow or the box, and every unique service, without "Show more" (the Apply dialog and its image). */
+  allOpen?: boolean;
   isEditMode?: boolean;
   editableState?: EditableProfileState;
   onUpdateField?: (field: StringField, value: string) => void;
@@ -38,8 +45,10 @@ export default function WorkerProfileView({
   services,
   qualifications,
   additionalInfo,
+  rates = null,
   isAdminView = false,
   isPublicView = false,
+  allOpen = false,
   isEditMode = false,
   editableState,
   onUpdateField,
@@ -103,48 +112,7 @@ export default function WorkerProfileView({
     }));
   };
 
-  // Compute years of experience from jobHistory
-  const computeYearsOfExperience = () => {
-    if (!additionalInfo?.jobHistory) {
-      return [];
-    }
-
-    const jobHistory = Array.isArray(additionalInfo.jobHistory)
-      ? additionalInfo.jobHistory
-      : [];
-
-    // Map month names to numbers
-    const monthMap: { [key: string]: number } = {
-      'January': 0, 'February': 1, 'March': 2, 'April': 3,
-      'May': 4, 'June': 5, 'July': 6, 'August': 7,
-      'September': 8, 'October': 9, 'November': 10, 'December': 11
-    };
-
-    return jobHistory.map((job: any) => {
-      const startYear = job.startYear ? parseInt(job.startYear) : null;
-      const startMonth = job.startMonth ? monthMap[job.startMonth] : 0;
-      const endYear = job.endYear ? parseInt(job.endYear) : null;
-      const endMonth = job.endMonth ? monthMap[job.endMonth] : 11;
-
-      if (!startYear) return null;
-
-      const startDate = new Date(startYear, startMonth || 0, 1);
-      const endDate = endYear
-        ? new Date(endYear, endMonth || 11, 1)
-        : new Date();
-
-      const years = (endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
-      const roundedYears = Math.max(0, Math.round(years * 10) / 10);
-
-      return {
-        jobTitle: job.jobTitle || 'Position',
-        company: job.economy || job.company || '',
-        years: roundedYears,
-      };
-    }).filter(Boolean);
-  };
-
-  const yearsOfExperience = computeYearsOfExperience();
+  const yearsOfExperience = jobYears(Array.isArray(additionalInfo?.jobHistory) ? additionalInfo.jobHistory : []);
 
   // Filter valid qualifications (those that are approved)
   const validQualifications = qualifications.filter(
@@ -156,24 +124,42 @@ export default function WorkerProfileView({
     service => service.subcategories && service.subcategories.length > 0 && service.categoryName !== 'Therapeutic Supports'
   );
 
-  // Transform category names to cleaner display names
-  const formatCategoryName = (categoryName: string): string => {
-    const categoryNameMap: Record<string, string> = {
-      "Support Worker": "Support Work",
-      "Nursing Services": "Nursing",
-      "Cleaning Services": "Cleaning",
-      "Therapeutic Supports": "Therapeutic",
-      "Home Modifications": "Home Modifications",
-      "Fitness and Rehabilitation": "Fitness & Rehabilitation",
-      "Home and Yard Maintenance": "Home & Yard Maintenance",
-    };
-    return categoryNameMap[categoryName] || categoryName;
-  };
+  // Admin and client views show only the sections with something in them (user, 2026-11-19); the admin's edit mode
+  // shows them all, so an empty one can be filled, and the worker's own preview keeps its "not added yet" prompts.
+  const hideEmpty = (isAdminView || isPublicView) && !isEditMode
+  const filled = (a: unknown) => Array.isArray(a) && a.length > 0
+  const has = {
+    // About Me and Basic Information always show (user, 2026-11-19).
+    'about-me': true,
+    'basic-information': true,
+    experience: Object.values((additionalInfo?.experience ?? {}) as Record<string, { description?: unknown } | null>).some((d) => !!d?.description) || filled(editableState?.editableExperienceItems),
+    'job-history': yearsOfExperience.length > 0,
+    'education-history': filled(additionalInfo?.education),
+    'more-information':
+      [
+        editableState?.editableLanguages ?? additionalInfo?.languages,
+        editableState?.editableCulturalBackground ?? additionalInfo?.culturalBackground,
+        editableState?.editableReligion ?? additionalInfo?.religion,
+        editableState?.editableInterests ?? additionalInfo?.interests,
+      ].some(filled) || !!(editableState?.personality ?? additionalInfo?.personality),
+    'services-offered': filled(editableState?.editableServices ?? servicesWithSubcategories),
+    'unique-service': filled(editableState?.editableUniqueServices ?? additionalInfo?.uniqueService),
+    'fun-fact': !!(editableState?.funFact ?? additionalInfo?.funFact),
+    'working-hours': Object.keys(additionalInfo?.availability ?? {}).length > 0,
+    'good-to-know': !!(additionalInfo?.lgbtqiaSupport || additionalInfo?.nonSmoker || additionalInfo?.petFriendly),
+  }
+  const shows = (sectionId: keyof typeof has) => !isHidden(sectionId) && (!hideEmpty || has[sectionId])
+  // A column with nothing to show gives its width to the other (one column, as on a phone).
+  const leftShown = (['basic-information', 'experience', 'job-history', 'education-history', 'more-information'] as const).some(shows)
+  // Rates: the admin only (never a client or the public), whatever the edit mode, and only when some are saved.
+  const shownRates = isAdminView ? savedRates(rates) : []
+  const ratesShown = shownRates.length > 0
+  const rightShown = (['services-offered', 'unique-service', 'fun-fact', 'working-hours', 'good-to-know'] as const).some(shows) || ratesShown
 
   return (
     <div className="profile-preview-content">
       {/* About Section */}
-      {!isHidden('about-me') && <div className="profile-preview-section">
+      {shows('about-me') && <div className="profile-preview-section">
         <div className="flex items-center justify-between">
           <h2 className="profile-preview-section-title">About Me</h2>
           <SectionRemoveButton sectionId="about-me" />
@@ -181,7 +167,7 @@ export default function WorkerProfileView({
         {!isAdminView && !isPublicView && (
           <button
             className="profile-preview-edit-link"
-            onClick={() => router.push('/dashboard/worker/account/setup?step=bio')}
+            onClick={() => router.push('/dashboard/worker/profile/bio')}
           >
             Edit bio
           </button>
@@ -211,11 +197,11 @@ export default function WorkerProfileView({
       </div>}
 
       {/* Two Column Layout */}
-      <div className="profile-preview-grid">
+      <div className={`profile-preview-grid${leftShown && rightShown ? '' : ' profile-preview-grid-single'}`}>
         {/* Left Column */}
         <div className="profile-preview-column">
           {/* Basic Information Section */}
-          {!isHidden('basic-information') && <div className="profile-preview-section about-me-section">
+          {shows('basic-information') && <div className="profile-preview-section about-me-section">
             <div className="flex items-center justify-between">
               <h3 className="profile-preview-subsection-title">Basic Information</h3>
               <SectionRemoveButton sectionId="basic-information" />
@@ -247,7 +233,7 @@ export default function WorkerProfileView({
           </div>}
 
           {/* Experience */}
-          {!isHidden('experience') && (() => {
+          {shows('experience') && (() => {
             const hasRealExperience = Object.entries(additionalInfo?.experience ?? {}).some(
               ([, data]: [string, any]) => data?.description
             )
@@ -272,20 +258,7 @@ export default function WorkerProfileView({
               /* Experience Categories (real data) */
               <div className="space-y-4">
                 {Object.entries(additionalInfo?.experience ?? {}).map(([categoryId, experienceData]: [string, any]) => {
-                  // Map experience category IDs to display names
-                  const experienceCategoryNames: { [key: string]: string } = {
-                    "aged-care": "Aged care",
-                    "chronic-medical": "Chronic medical conditions",
-                    "disability": "Disability",
-                    "mental-health": "Mental health",
-                    "working-with-children": "Working with Children",
-                  };
-
-                  // Find the category name from services, or use the mapping, or fallback to formatted ID
-                  const categoryService = services?.find(s => s.categoryId === categoryId);
-                  const categoryName = categoryService?.categoryName
-                    || experienceCategoryNames[categoryId]
-                    || categoryId.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+                  const categoryName = experienceAreaName(categoryId, services);
 
                   // Skip if experienceData is not valid
                   if (!experienceData || typeof experienceData !== 'object') {
@@ -303,25 +276,27 @@ export default function WorkerProfileView({
                   }
 
                   return (
-                    <div key={categoryId} className="border border-gray-200 rounded-lg overflow-hidden" style={{ width: '100%', maxWidth: '100%' }}>
+                    <div key={categoryId} className={allOpen ? "" : "border border-gray-200 rounded-lg overflow-hidden"} style={{ width: '100%', maxWidth: '100%' }}>
                       {/* Category Header */}
                       <div
-                        className="flex items-center justify-between cursor-pointer p-4"
-                        onClick={() => toggleServiceExpansion(categoryId)}
+                        className={allOpen ? "pb-2" : "flex items-center justify-between cursor-pointer p-4"}
+                        onClick={allOpen ? undefined : () => toggleServiceExpansion(categoryId)}
                       >
                         <h4 className="text-base font-poppins font-semibold text-gray-900">
                           {categoryName}
                         </h4>
-                        <ChevronUp
-                          className={`w-5 h-5 text-gray-600 transition-transform flex-shrink-0 ${
-                            expandedServices[categoryId] ? 'rotate-180' : ''
-                          }`}
-                        />
+                        {!allOpen && (
+                          <ChevronUp
+                            className={`w-5 h-5 text-gray-600 transition-transform flex-shrink-0 ${
+                              expandedServices[categoryId] ? 'rotate-180' : ''
+                            }`}
+                          />
+                        )}
                       </div>
 
                       {/* Expanded Content */}
-                      {expandedServices[categoryId] && (
-                        <div className="px-4 pb-4 border-t border-gray-200 pt-4" style={{ maxWidth: '100%' }}>
+                      {(allOpen || expandedServices[categoryId]) && (
+                        <div className={allOpen ? "pb-2" : "px-4 pb-4 border-t border-gray-200 pt-4"} style={{ maxWidth: '100%' }}>
                           <div className="flex items-center gap-2 mb-3">
                             <Users className="w-5 h-5 text-gray-600" />
                             <h5 className="text-base font-poppins font-semibold text-gray-700">
@@ -406,7 +381,7 @@ export default function WorkerProfileView({
           })()}
 
           {/* Job History */}
-          {!isHidden('job-history') && (
+          {shows('job-history') && (
             <div className="profile-preview-section">
               <div className="flex items-center justify-between">
                 <h3 className="profile-preview-subsection-title">Job History</h3>
@@ -428,7 +403,7 @@ export default function WorkerProfileView({
           )}
 
           {/* Education History */}
-          {!isHidden('education-history') && <div className="profile-preview-section">
+          {shows('education-history') && <div className="profile-preview-section">
             <div className="flex items-center justify-between">
               <h3 className="profile-preview-subsection-title">Education History</h3>
               <SectionRemoveButton sectionId="education-history" />
@@ -463,7 +438,7 @@ export default function WorkerProfileView({
           </div>}
 
           {/* More Information */}
-          {!isHidden('more-information') && <div className="profile-preview-section">
+          {shows('more-information') && <div className="profile-preview-section">
             <div className="flex items-center justify-between">
               <h3 className="profile-preview-subsection-title">More information</h3>
               <SectionRemoveButton sectionId="more-information" />
@@ -658,7 +633,7 @@ export default function WorkerProfileView({
           {/* Services Offered */}
           {(() => {
             const displayServices = editableState?.editableServices ?? servicesWithSubcategories;
-            if (isHidden('services-offered')) return null;
+            if (!shows('services-offered')) return null;
             return (
               <div className="profile-preview-section services-offered-section">
                 <div className="flex items-center justify-between">
@@ -718,7 +693,7 @@ export default function WorkerProfileView({
                 {!isAdminView && !isPublicView && (
                   <button
                     className="profile-preview-edit-link mt-3"
-                    onClick={() => router.push('/dashboard/worker/services/manage')}
+                    onClick={() => router.push('/dashboard/worker/account?tab=services')}
                   >
                     Add more services
                   </button>
@@ -739,7 +714,7 @@ export default function WorkerProfileView({
           )}
 
           {/* Unique Service */}
-          {!isHidden('unique-service') && (
+          {shows('unique-service') && (
             <div className="profile-preview-section">
               <div className="flex items-center justify-between">
                 <h3 className="profile-preview-subsection-title">Unique Service</h3>
@@ -758,7 +733,7 @@ export default function WorkerProfileView({
               <div className="flex flex-wrap gap-2">
                 {(() => {
                   const items = editableState?.editableUniqueServices ?? (additionalInfo?.uniqueService ?? [])
-                  const displayed = showAllUniqueServices ? items : items.slice(0, 10)
+                  const displayed = allOpen || showAllUniqueServices ? items : items.slice(0, 10)
                   return displayed.map((service: string, index: number) => (
                     <span key={index} className="inline-flex items-center gap-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-full text-base">
                       {service}
@@ -775,7 +750,7 @@ export default function WorkerProfileView({
                   ))
                 })()}
               </div>
-              {(editableState?.editableUniqueServices ?? additionalInfo?.uniqueService ?? []).length > 10 && (
+              {!allOpen && (editableState?.editableUniqueServices ?? additionalInfo?.uniqueService ?? []).length > 10 && (
                 <button
                   type="button"
                   onClick={() => setShowAllUniqueServices(!showAllUniqueServices)}
@@ -807,7 +782,7 @@ export default function WorkerProfileView({
           )}
 
           {/* Fun Fact */}
-          {!isHidden('fun-fact') && (
+          {shows('fun-fact') && (
             <div className="profile-preview-section">
               <div className="flex items-center justify-between">
                 <h3 className="profile-preview-subsection-title">Fun Fact</h3>
@@ -839,7 +814,7 @@ export default function WorkerProfileView({
           )}
 
           {/* Working Hours */}
-          {!isHidden('working-hours') && (
+          {shows('working-hours') && (
             <div className="profile-preview-section">
               <div className="flex items-center justify-between">
                 <h3 className="profile-preview-subsection-title">Working Hours</h3>
@@ -849,15 +824,6 @@ export default function WorkerProfileView({
                 {Object.entries((additionalInfo?.availability ?? {}) as Record<string, { startTime: string; endTime: string } | Array<{ startTime: string; endTime: string }>>).map(([day, timeSlots]) => {
                   // Format day name (MONDAY -> Monday)
                   const dayName = day.charAt(0) + day.slice(1).toLowerCase();
-
-                  // Format times (24hr to 12hr)
-                  const formatTime = (time: string) => {
-                    const [hours, minutes] = time.split(':');
-                    const hour = parseInt(hours);
-                    const ampm = hour >= 12 ? 'pm' : 'am';
-                    const displayHour = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour;
-                    return `${displayHour}${minutes !== '00' ? ':' + minutes : ''}${ampm}`;
-                  };
 
                   // Handle both single object and array of objects
                   const slotsArray = Array.isArray(timeSlots) ? timeSlots : [timeSlots];
@@ -884,8 +850,25 @@ export default function WorkerProfileView({
             </div>
           )}
 
+          {/* Rates (worker-rates, 2026-11-20): admin only */}
+          {ratesShown && (
+            <div className="profile-preview-section">
+              <h3 className="profile-preview-subsection-title">Rates</h3>
+              <dl className="space-y-2">
+                {shownRates.map(({ name: n, amount }) => (
+                  <div key={n} className="flex items-baseline justify-between gap-4">
+                    <dt className="text-base font-poppins text-gray-700">{RATE_ROWS[n].label}</dt>
+                    <dd className="text-base font-poppins font-semibold text-gray-900">
+                      {formatRate(amount)} <span className="text-sm font-normal text-gray-500">{RATE_ROWS[n].unit}</span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+
           {/* Good to Know */}
-          {!isHidden('good-to-know') && (
+          {shows('good-to-know') && (
             <div className="profile-preview-section">
               <div className="flex items-center justify-between">
                 <h3 className="profile-preview-subsection-title">Good to know</h3>

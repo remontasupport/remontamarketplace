@@ -9,6 +9,9 @@
 import { Prisma } from '../../../platform/persistence/db'
 import { escapeLike, type SearchQuery } from '../domain/search-query'
 
+/** TS-2 in SQL, for a stored own tool `o`: as normaliseToolText (lower case, hyphens/slashes/dots as spaces, one space). */
+const NORMALISED_OWN = Prisma.sql`regexp_replace(regexp_replace(lower(o), '[-/.]+', ' ', 'g'), '\\s+', ' ', 'g')`
+
 export interface FilterSpec {
   name: string
   applies(q: SearchQuery): boolean
@@ -38,6 +41,12 @@ export const FILTERS: readonly FilterSpec[] = [
       }
       return Prisma.sql`(${Prisma.join(parts, ' OR ')})`
     },
+  },
+  {
+    // R3.12 (2026-10-19): the HOME suburb's state (search-locations FR-7r: no legacy fallback).
+    name: 'state',
+    applies: (q) => q.state !== undefined,
+    sql: (q) => Prisma.sql`al.state = ${q.state}`,
   },
   {
     // R3.2: by category id (the indexed, stable key).
@@ -106,6 +115,65 @@ export const FILTERS: readonly FilterSpec[] = [
             ([d, areas]) =>
               Prisma.sql`EXISTS (SELECT 1 FROM worker_experience we WHERE we."workerProfileId" = p.id AND we.domain = ${d}::"CareDomain" AND we."specificAreas" && ${areas}::text[])`,
           ),
+        ' AND ',
+      ),
+  },
+  {
+    // worker-tools U1, BR-12: the worker has every chosen tool, each on its own service's row; one EXISTS per service
+    // (it probes the unique ("workerProfileId", "categoryId")), all of them. The worker's own tools are never searched.
+    name: 'tools',
+    applies: (q) => q.tools.length > 0,
+    sql: (q) =>
+      Prisma.join(
+        Object.entries(q.toolsByService)
+          .sort(([a], [b]) => (a < b ? -1 : 1))
+          .map(
+            ([service, ids]) =>
+              Prisma.sql`EXISTS (SELECT 1 FROM worker_services ws WHERE ws."workerProfileId" = p.id AND ws."categoryId" = ${service} AND ws."toolIds" @> ${ids}::text[])`,
+          ),
+        ' AND ',
+      ),
+  },
+  {
+    // Tool search (TS-3, TS-4): on a searched service's row, a matching listed tool ticked, or an own tool holding every
+    // word of one pattern (the query's words, or a whole name of a matched listed tool). Every word bound, LIKE's
+    // wildcards escaped; the patterns come from packages/schemas' toolSearchOf, the page's own matcher.
+    name: 'toolSearch',
+    applies: (q) => q.toolSearch !== undefined,
+    sql: (q) => {
+      const m = q.toolSearch!.match
+      const own = Prisma.join(
+        m.ownPatterns.map((p) => Prisma.sql`(${Prisma.join(p.map((w) => Prisma.sql`${NORMALISED_OWN} LIKE ${like(w)}`), ' AND ')})`),
+        ' OR ',
+      )
+      return Prisma.sql`EXISTS (SELECT 1 FROM worker_services ws WHERE ws."workerProfileId" = p.id AND ws."categoryId" = ANY(${m.services}::text[]) AND (ws."toolIds" && ${m.listedIds}::text[] OR EXISTS (SELECT 1 FROM unnest(ws."otherTools") o WHERE ${own})))`
+    },
+  },
+  {
+    // The nursing answer (2026-10-23): the worker's nursing-services row says registered or enrolled (the services
+    // page writes it to the row's metadata); a worker who never answered matches neither.
+    name: 'nursingType',
+    applies: (q) => q.nursingType !== undefined,
+    sql: (q) => Prisma.sql`EXISTS (SELECT 1 FROM worker_services ws WHERE ws."workerProfileId" = p.id AND ws."categoryId" = 'nursing-services' AND ws.metadata->>'nursingType' = ${q.nursingType})`,
+  },
+  {
+    // worker-activation U1 (BR-5): the admin-set flag; with the base condition, suspended accounts stay out either way.
+    name: 'activation',
+    applies: (q) => q.activation !== undefined,
+    sql: (q) => Prisma.sql`p."isActivated" = ${q.activation === 'active'}`,
+  },
+  {
+    // admin-completion-filters U1 (FR-1, FR-2): the stored flags, read as parseStoredFlags reads them -- complete is
+    // the JSON value true; anything else (false, no key, no setupProgress) is incomplete. The key is from a fixed list.
+    name: 'completion',
+    applies: (q) => Object.keys(q.completion).length > 0,
+    sql: (q) =>
+      Prisma.join(
+        Object.entries(q.completion).map(([flag, want]) =>
+          want === 'complete'
+            ? Prisma.sql`p."setupProgress" -> ${flag}::text = 'true'::jsonb`
+            : Prisma.sql`p."setupProgress" -> ${flag}::text IS DISTINCT FROM 'true'::jsonb`,
+        ),
         ' AND ',
       ),
   },

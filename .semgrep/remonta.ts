@@ -19,6 +19,8 @@ async function handler(deps: any, req: any) {
   // ruleid: remonta-api-no-manual-limit-or-captcha
   await deps.rateLimiter.hit(`x:${req.ip}`, 10, "1h");
   // ruleid: remonta-api-no-manual-limit-or-captcha
+  await deps.rateLimiter.hitMany([{ key: `x:${req.ip}`, limit: 10, window: "1h" }]);
+  // ruleid: remonta-api-no-manual-limit-or-captcha
   await deps.captcha.verify(req.body.captchaToken, "worker_register", req.ip);
   // ok: remonta-api-no-manual-limit-or-captcha
   await deps.localities.search(req.query.q);
@@ -32,6 +34,11 @@ async function query(db: any, email: string) {
   await db.$executeRawUnsafe("DELETE FROM outbox_events");
   // ok: remonta-api-no-unsafe-raw-sql
   await db.$queryRaw`SELECT id FROM users WHERE lower(email) = lower(${email})`;
+  const x = 5000;
+  // ruleid: remonta-api-no-unsafe-raw-sql
+  await db.$executeRaw(Prisma.raw(`SET LOCAL statement_timeout = ${x}`));
+  // ok: remonta-api-no-unsafe-raw-sql
+  await db.$executeRaw(Prisma.raw("SET LOCAL statement_timeout = 5000"));
 }
 
 // ---- remonta-web-no-database-import ---------------------------------------------

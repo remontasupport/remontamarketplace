@@ -4,6 +4,7 @@
 // Every value is a bound parameter; the only raw text is the sort column, chosen
 // from a fixed map.
 import { Prisma, type Db } from '../../../platform/persistence/db'
+import { distanceTerm, HOME_JOIN, localityPoint, withinTerm } from '../../locations/persistence/home-sql'
 import { whereOf } from '../application/filters'
 import type { SearchQuery, SortField } from '../domain/search-query'
 
@@ -20,9 +21,6 @@ export interface RawWorkerRow {
   age: number | null
   dateOfBirth: string | null
   languages: string[]
-  city: string | null
-  state: string | null
-  postalCode: string | null
   photos: string | null
   experience: string | null
   introduction: string | null
@@ -30,6 +28,18 @@ export interface RawWorkerRow {
   updatedAt: Date
   email: string
   userStatus: string
+  /** worker-activation U1: the admin-set flag (absent where a caller builds the row without it, e.g. the suspended list). */
+  activated?: boolean
+  /** admin-completion-filters U1: the stored completion flags (absent where a caller builds the row without them). */
+  setupProgress?: unknown
+  /** worker-rates: the worker_rates row's columns (null without a row; absent where a caller builds the row without them). */
+  weekdayCents?: number | null
+  saturdayCents?: number | null
+  sundayCents?: number | null
+  publicHolidayCents?: number | null
+  eveningCents?: number | null
+  inactiveSleepoverCents?: number | null
+  ratesUpdatedAt?: Date | null
   infoLanguages: string[] | null
   serviceNames: string[] | null
   serviceIds: string[] | null
@@ -42,13 +52,13 @@ export interface RawWorkerRow {
   total: number
 }
 
-/** R5.1: the sort keys; city and state come from the HOME locality, else the legacy columns. */
+/** R5.1: the sort keys; city and state are the HOME locality's (no HOME row sorts as null). */
 const SORT: Record<SortField, Prisma.Sql> = {
   createdAt: Prisma.sql`p."createdAt"`,
   firstName: Prisma.sql`p."firstName"`,
   lastName: Prisma.sql`p."lastName"`,
-  city: Prisma.sql`COALESCE(al.suburb, p.city)`,
-  state: Prisma.sql`COALESCE(al.state, p.state)`,
+  city: Prisma.sql`al.suburb`,
+  state: Prisma.sql`al.state`,
   distance: Prisma.sql`distance_m`,
 }
 
@@ -56,27 +66,28 @@ const FROM = Prisma.sql`
   FROM worker_profiles p
   JOIN users u ON u.id = p."userId"
   LEFT JOIN worker_additional_info wai ON wai."workerProfileId" = p.id
-  LEFT JOIN worker_locations wl ON wl."workerProfileId" = p.id AND wl.kind = 'HOME'
-  LEFT JOIN au_localities al ON al.id = wl."localityId"`
+  ${HOME_JOIN}`
 
 /** The location term (R4): with a suburb, placed workers (within the radius if given); unmapped-only lists the rest. */
 function locationTerm(q: SearchQuery, localityId: number | undefined): Prisma.Sql {
   if (q.unplaced) return Prisma.sql`AND wl.id IS NULL`
   if (localityId === undefined) return Prisma.empty
   if (q.withinKm === undefined) return Prisma.sql`AND wl.point IS NOT NULL`
-  return Prisma.sql`AND wl.point IS NOT NULL AND ST_DWithin(wl.point, (SELECT point FROM au_localities WHERE id = ${localityId}), ${q.withinKm * 1000})`
+  return withinTerm(localityPoint(localityId), q.withinKm)
 }
 
 export function searchStatement(q: SearchQuery, localityId: number | undefined): Prisma.Sql {
-  const distance = localityId !== undefined && !q.unplaced ? Prisma.sql`ST_Distance(wl.point, (SELECT point FROM au_localities WHERE id = ${localityId}))` : Prisma.sql`NULL::double precision`
+  const distance = localityId !== undefined && !q.unplaced ? distanceTerm(localityPoint(localityId)) : Prisma.sql`NULL::double precision`
   const order = Prisma.sql`${SORT[q.sortBy]} ${q.sortOrder === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`}`
   const offset = (q.page - 1) * q.pageSize
   return Prisma.sql`
     SELECT p.id, p."userId", p."firstName", p."lastName", p.mobile, p.gender, p.age, p."dateOfBirth",
-           p.languages, p.city, p.state, p."postalCode", p.photos, p.experience, p.introduction,
+           p.languages, p.photos, p.experience, p.introduction,
            p."createdAt", p."updatedAt",
-           u.email, u.status AS "userStatus",
+           u.email, u.status AS "userStatus", p."isActivated" AS activated, p."setupProgress",
            wai.languages AS "infoLanguages",
+           wr."weekdayCents", wr."saturdayCents", wr."sundayCents", wr."publicHolidayCents", wr."eveningCents",
+           wr."inactiveSleepoverCents", wr."updatedAt" AS "ratesUpdatedAt",
            (SELECT array_agg(DISTINCT ws."categoryName") FROM worker_services ws WHERE ws."workerProfileId" = p.id) AS "serviceNames",
            (SELECT array_agg(DISTINCT ws."categoryId") FROM worker_services ws WHERE ws."workerProfileId" = p.id) AS "serviceIds",
            al.suburb AS "homeSuburb", al.state AS "homeState", al.postcode AS "homePostcode",
@@ -84,6 +95,7 @@ export function searchStatement(q: SearchQuery, localityId: number | undefined):
            ${distance} AS distance_m,
            COUNT(*) OVER()::int AS total
     ${FROM}
+    LEFT JOIN worker_rates wr ON wr."workerProfileId" = p.id
     WHERE ${whereOf(q)}
     ${locationTerm(q, localityId)}
     ORDER BY ${order}, p.id ASC
@@ -111,8 +123,9 @@ export async function runSearch(db: Db, q: SearchQuery, localityId: number | und
   const timeout = Math.max(100, Math.min(60_000, Math.trunc(opts.statementTimeoutMs ?? STATEMENT_TIMEOUT_MS)))
   return db.$transaction(
     async (tx) => {
-      // SET takes no bind parameter; the value is a bounded integer constant, never input.
-      await tx.$executeRaw(Prisma.raw(`SET LOCAL statement_timeout = ${timeout}`))
+      // set_config(..., true) is SET LOCAL with a bind parameter (SET itself takes none): a tagged
+      // template, no Prisma.raw (the Semgrep rule flags any non-literal one; U1 worker-area).
+      await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(timeout)}, true)`
       const rows = await tx.$queryRaw<RawWorkerRow[]>(searchStatement(q, localityId))
       const [unplaced] = await tx.$queryRaw<{ count: number }[]>(unplacedCountStatement(q))
       let total = rows[0]?.total ?? 0
@@ -122,6 +135,6 @@ export async function runSearch(db: Db, q: SearchQuery, localityId: number | und
       }
       return { rows, total, unplacedCount: unplaced?.count ?? 0 }
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 10_000 },
+    { timeout: 10_000 }, // READ COMMITTED, the default: no SET round trip (audit P2)
   )
 }

@@ -23,9 +23,17 @@ literally `"Category"` and `"Subcategory"`. Enums are in [04-enums.md](04-enums.
 | `worker_onboarding_transitions` | 1 | submit | 4.7 |
 | `audit_logs` | 1 | submit | 4.7 |
 | `outbox_events` | 1 (`WorkerRegistered`) | submit | 4.7 |
+| `verification_requirements` | 1 (`contract-of-agreement`) when the sign-up carries `agreement` | submit | 4.7 |
 | `rate_limit_buckets` | counters | every call | pipeline |
 
 Everything the submit writes is in **one transaction** (R3): all of it or none of it.
+
+**With `agreement`** (signup-abn-agreement): the `verification_requirements` row the dashboard's signing writes
+(`requirementType` `contract-of-agreement`, `SUBMITTED`, `documentUrl` `/api/documents/<id>/<fileName>`, metadata
+`storageKey` = `documents/<profileId>/<uploadId>.pdf` in the private bucket), `worker_profiles.abn` =
+`{"workerEngagementType": {"type": "abn", "signed": true, "value": "<11 digits>"}}`, and
+`worker_profiles.verificationStatus` `PENDING_REVIEW` (a new document, as on the dashboard). The profile id is a uuid
+(chosen before the transaction so the PDF lands in its folder); without `agreement` it is the default cuid.
 
 An **existing email** writes no account rows: at most one `outbox_events` row
 (`RegistrationAttemptOnExistingAccount`, at most one per account per 10 minutes, none in the first
@@ -62,14 +70,10 @@ Email look-ups use the index `users_lower_email_idx` on `lower(email)`.
 | `firstName`, `lastName` | text | normalised `firstName` / `lastName` |
 | `mobile` | text | `mobile` as E.164, `+614XXXXXXXX` |
 | `photos` | text | the Blob URL of the claimed photo |
-| `location` | text | legacy shape: `"Parramatta, NSW 2150"` |
-| `city` | text | the locality's suburb |
-| `state` | text | the locality's state |
-| `postalCode` | text | the locality's postcode |
-| `latitude`, `longitude` | float | the locality's centroid |
 | `languages` | text[] | `[]` |
 | `profileCompleted` | bool | false |
 | `isPublished` | bool | false |
+| `isActivated` | bool | false (the column default, worker-activation U1): the worker is hidden from the public worker list until an admin switches them on |
 | `verificationStatus` | text (not a DB enum) | `NOT_STARTED` — see [04 §10](04-enums.md#10-worker_profilesverificationstatus-text-not-a-db-enum) |
 | `consentProfileShareAt` | timestamp | now (S1 column) |
 | `consentWordingVersion` | text | `worker-profile-share-v1` (S1 column) |
@@ -77,8 +81,10 @@ Email look-ups use the index `users_lower_email_idx` on `lower(email)`.
 | `createdAt`, `updatedAt` | timestamp | now |
 | everything else (`middleName`, `dateOfBirth`, `gender`, `abn`, `setupProgress`, …) | | NULL / default — onboarding fills them |
 
-The legacy location columns (`location`, `city`, `state`, `postalCode`, `latitude`, `longitude`) are
-written in exactly the shape apps/app writes, so every existing reader (search included) keeps working.
+The legacy location columns (`location`, `city`, `state`, `postalCode`, `latitude`, `longitude`) are not
+written or read (search-locations, 2026-10-29): where the worker is lives in `worker_locations` (§2.4) only.
+They left the Prisma schema in U6 and the database in U7 (migration `20261110120000_drop_worker_profiles_legacy_location`,
+2026-11-10, with their five indexes); a Neon branch taken before it holds the last values.
 
 ### 2.3 `worker_services` — one row per chosen service
 

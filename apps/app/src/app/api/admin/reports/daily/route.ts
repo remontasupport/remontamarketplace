@@ -21,7 +21,8 @@ export async function GET(request: NextRequest) {
     const { buffer, filename } = await generateDailyReport(generatedBy)
 
     // Return PDF with appropriate headers
-    return new NextResponse(buffer, {
+    // A Uint8Array view of the PDF bytes: Node's Buffer type is not a BodyInit under the current @types/node.
+    return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',

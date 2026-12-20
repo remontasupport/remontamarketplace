@@ -199,6 +199,7 @@ exports.Prisma.UserScalarFieldEnum = {
   id: 'id',
   email: 'email',
   passwordHash: 'passwordHash',
+  passwordChangedAt: 'passwordChangedAt',
   role: 'role',
   status: 'status',
   resetPasswordToken: 'resetPasswordToken',
@@ -234,6 +235,27 @@ exports.Prisma.VerificationRequirementScalarFieldEnum = {
   metadata: 'metadata'
 };
 
+exports.Prisma.DocumentVersionScalarFieldEnum = {
+  id: 'id',
+  workerProfileId: 'workerProfileId',
+  requirementId: 'requirementId',
+  requirementType: 'requirementType',
+  requirementName: 'requirementName',
+  documentCategory: 'documentCategory',
+  status: 'status',
+  documentUrl: 'documentUrl',
+  metadata: 'metadata',
+  uploadedAt: 'uploadedAt',
+  reviewedAt: 'reviewedAt',
+  reviewedBy: 'reviewedBy',
+  approvedAt: 'approvedAt',
+  rejectedAt: 'rejectedAt',
+  rejectionReason: 'rejectionReason',
+  expiresAt: 'expiresAt',
+  reason: 'reason',
+  supersededAt: 'supersededAt'
+};
+
 exports.Prisma.VerificationTokenScalarFieldEnum = {
   identifier: 'identifier',
   token: 'token',
@@ -247,10 +269,6 @@ exports.Prisma.WorkerProfileScalarFieldEnum = {
   middleName: 'middleName',
   lastName: 'lastName',
   mobile: 'mobile',
-  location: 'location',
-  city: 'city',
-  state: 'state',
-  postalCode: 'postalCode',
   age: 'age',
   dateOfBirth: 'dateOfBirth',
   gender: 'gender',
@@ -264,8 +282,6 @@ exports.Prisma.WorkerProfileScalarFieldEnum = {
   uniqueService: 'uniqueService',
   photos: 'photos',
   additionalPhotos: 'additionalPhotos',
-  latitude: 'latitude',
-  longitude: 'longitude',
   abn: 'abn',
   setupProgress: 'setupProgress',
   profileCompleted: 'profileCompleted',
@@ -275,7 +291,11 @@ exports.Prisma.WorkerProfileScalarFieldEnum = {
   updatedAt: 'updatedAt',
   consentProfileShareAt: 'consentProfileShareAt',
   consentWordingVersion: 'consentWordingVersion',
-  zohoLeadId: 'zohoLeadId'
+  zohoLeadId: 'zohoLeadId',
+  tourSeenAt: 'tourSeenAt',
+  isActivated: 'isActivated',
+  homeStreetLine: 'homeStreetLine',
+  homeLocalityId: 'homeLocalityId'
 };
 
 exports.Prisma.DocumentScalarFieldEnum = {
@@ -330,6 +350,8 @@ exports.Prisma.WorkerServiceScalarFieldEnum = {
   subcategoryIds: 'subcategoryIds',
   subcategoryNames: 'subcategoryNames',
   metadata: 'metadata',
+  toolIds: 'toolIds',
+  otherTools: 'otherTools',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -452,7 +474,7 @@ exports.Prisma.WorkerExperienceScalarFieldEnum = {
 
 exports.Prisma.AuLocalityScalarFieldEnum = {
   id: 'id',
-  gnafLocalityPid: 'gnafLocalityPid',
+  localityPid: 'localityPid',
   suburb: 'suburb',
   searchName: 'searchName',
   state: 'state',
@@ -464,6 +486,20 @@ exports.Prisma.AuLocalityScalarFieldEnum = {
   supersededById: 'supersededById',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AuLocalityRefreshScalarFieldEnum = {
+  id: 'id',
+  sourceVersion: 'sourceVersion',
+  planHash: 'planHash',
+  inserted: 'inserted',
+  updated: 'updated',
+  restored: 'restored',
+  retired: 'retired',
+  unchanged: 'unchanged',
+  details: 'details',
+  appliedBy: 'appliedBy',
+  appliedAt: 'appliedAt'
 };
 
 exports.Prisma.WorkerLocationScalarFieldEnum = {
@@ -500,6 +536,15 @@ exports.Prisma.WorkerOnboardingScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.ScheduledJobScalarFieldEnum = {
+  name: 'name',
+  lockedUntil: 'lockedUntil',
+  lastStartedAt: 'lastStartedAt',
+  lastFinishedAt: 'lastFinishedAt',
+  lastResult: 'lastResult',
+  watermark: 'watermark'
+};
+
 exports.Prisma.WorkerOnboardingTransitionScalarFieldEnum = {
   id: 'id',
   workerProfileId: 'workerProfileId',
@@ -527,6 +572,7 @@ exports.Prisma.OutboxEventScalarFieldEnum = {
 exports.Prisma.RegistrationPhotoUploadScalarFieldEnum = {
   id: 'id',
   blobKey: 'blobKey',
+  url: 'url',
   contentType: 'contentType',
   sizeBytes: 'sizeBytes',
   ipHash: 'ipHash',
@@ -586,7 +632,10 @@ exports.AuditAction = exports.$Enums.AuditAction = {
   ROLE_CHANGE: 'ROLE_CHANGE',
   IMPERSONATION_START: 'IMPERSONATION_START',
   IMPERSONATION_END: 'IMPERSONATION_END',
-  ACCOUNT_REGISTERED: 'ACCOUNT_REGISTERED'
+  ACCOUNT_REGISTERED: 'ACCOUNT_REGISTERED',
+  ADMIN_RECORD_VIEW: 'ADMIN_RECORD_VIEW',
+  SERVICE_REQUEST_STATUS_CHANGE: 'SERVICE_REQUEST_STATUS_CHANGE',
+  DOCUMENT_VERSION_DELETE: 'DOCUMENT_VERSION_DELETE'
 };
 
 exports.FundingType = exports.$Enums.FundingType = {
@@ -626,6 +675,12 @@ exports.DocumentCategory = exports.$Enums.DocumentCategory = {
   SERVICE_QUALIFICATION: 'SERVICE_QUALIFICATION'
 };
 
+exports.DocumentVersionReason = exports.$Enums.DocumentVersionReason = {
+  REPLACED: 'REPLACED',
+  DELETED_BY_WORKER: 'DELETED_BY_WORKER',
+  SERVICE_REMOVED: 'SERVICE_REMOVED'
+};
+
 exports.JobApplicationStatus = exports.$Enums.JobApplicationStatus = {
   PENDING: 'PENDING',
   WITHDRAWN: 'WITHDRAWN'
@@ -633,6 +688,7 @@ exports.JobApplicationStatus = exports.$Enums.JobApplicationStatus = {
 
 exports.ServiceRequestStatus = exports.$Enums.ServiceRequestStatus = {
   PENDING: 'PENDING',
+  MATCHING: 'MATCHING',
   MATCHED: 'MATCHED',
   ACTIVE: 'ACTIVE',
   COMPLETED: 'COMPLETED',
@@ -707,6 +763,7 @@ exports.Prisma.ModelName = {
   Session: 'Session',
   User: 'User',
   VerificationRequirement: 'VerificationRequirement',
+  DocumentVersion: 'DocumentVersion',
   VerificationToken: 'VerificationToken',
   WorkerProfile: 'WorkerProfile',
   Document: 'Document',
@@ -724,8 +781,10 @@ exports.Prisma.ModelName = {
   WorkerAvailability: 'WorkerAvailability',
   WorkerExperience: 'WorkerExperience',
   AuLocality: 'AuLocality',
+  AuLocalityRefresh: 'AuLocalityRefresh',
   WorkerLocation: 'WorkerLocation',
   WorkerOnboarding: 'WorkerOnboarding',
+  ScheduledJob: 'ScheduledJob',
   WorkerOnboardingTransition: 'WorkerOnboardingTransition',
   OutboxEvent: 'OutboxEvent',
   RegistrationPhotoUpload: 'RegistrationPhotoUpload',

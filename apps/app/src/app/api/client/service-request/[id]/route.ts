@@ -10,13 +10,14 @@
  * - Users can only access their own requests
  */
 
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth.config'
 import { authPrisma } from '@/lib/auth-prisma'
 import { UserRole } from '@/types/auth'
 import { applyRateLimit, publicApiRateLimit } from '@/lib/ratelimit'
 import { updateServiceRequestSchema, formatZodErrors } from '@/schema/serviceRequestSchema'
+import { ARCHIVABLE_STATUSES, isEditable } from '@/features/service-requests/status'
 
 type RouteParams = { params: Promise<{ id: string }> }
 
@@ -87,14 +88,18 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     const userId = auth.session.user.id
     const body = await request.json()
 
-    // Archive — single UPDATE with ownership check in WHERE, no prior SELECT needed
+    // Archive — a completed or cancelled request only; ownership and status in one conditional UPDATE
     if (body?.status === 'ARCHIVED') {
-      const count = await authPrisma.$executeRaw`
-        UPDATE service_requests
-        SET status = 'ARCHIVED'::"ServiceRequestStatus", "updatedAt" = NOW()
-        WHERE id = ${id} AND "requesterId" = ${userId}
-      `
-      if (count === 0) return NextResponse.json({ success: false, error: 'Service request not found or forbidden' }, { status: 404 })
+      const { count } = await authPrisma.serviceRequest.updateMany({
+        where: { id, requesterId: userId, status: { in: [...ARCHIVABLE_STATUSES] } },
+        data: { status: 'ARCHIVED' },
+      })
+      if (count === 0) {
+        const owned = await authPrisma.serviceRequest.findFirst({ where: { id, requesterId: userId }, select: { id: true } })
+        return owned
+          ? NextResponse.json({ success: false, error: 'Only completed or cancelled requests can be archived' }, { status: 400 })
+          : NextResponse.json({ success: false, error: 'Service request not found or forbidden' }, { status: 404 })
+      }
       return NextResponse.json({ success: true, message: 'Request archived successfully' })
     }
 
@@ -106,28 +111,33 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       })
       if (count === 0) return NextResponse.json({ success: false, error: 'Service request not found or forbidden' }, { status: 404 })
 
-      ;(async () => {
-        const sr = await authPrisma.serviceRequest.findUnique({ where: { id }, select: { zohoRecordId: true } })
-        const zohoRecordId = sr?.zohoRecordId ?? null
+      // after() keeps the function alive until the webhook is sent; a bare promise is dropped once Vercel freezes it.
+      after(async () => {
+        try {
+          const sr = await authPrisma.serviceRequest.findUnique({ where: { id }, select: { zohoRecordId: true } })
+          const zohoRecordId = sr?.zohoRecordId ?? null
 
-        if (body.reason) {
-          // ACTIVE cancel — fire Active_Request_Cancellation with full details
-          const url = process.env.Active_Request_Cancellation
-          if (url) fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ requestId: id, zohoRecordId, userId, reason: body.reason, details: body.details ?? null }),
-          }).catch(() => {})
-        } else {
-          // Non-ACTIVE cancel — fire Cancel_Archive_Webhook
-          const url = process.env.Cancel_Archive_Webhook
-          if (url) fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'Cancel', zohoRecordId }),
-          }).catch(() => {})
+          if (body.reason) {
+            // ACTIVE cancel — fire Active_Request_Cancellation with full details
+            const url = process.env.Active_Request_Cancellation
+            if (url) await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ requestId: id, zohoRecordId, userId, reason: body.reason, details: body.details ?? null }),
+            })
+          } else {
+            // Non-ACTIVE cancel — fire Cancel_Archive_Webhook
+            const url = process.env.Cancel_Archive_Webhook
+            if (url) await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'Cancel', zohoRecordId }),
+            })
+          }
+        } catch (err) {
+          console.error('[Webhook] Cancel service request webhook failed:', err)
         }
-      })()
+      })
 
       return NextResponse.json({ success: true, message: 'Request cancelled successfully' })
     }
@@ -156,11 +166,21 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
     }
 
-    // Only PENDING (or hidden-archived) can be edited
+    // Only PENDING or MATCHING (or hidden-archived) can be edited
     const isHiddenArchived = existing.status === 'ARCHIVED' && existing.hidden
-    if (existing.status !== 'PENDING' && !isHiddenArchived) {
+    if (existing.status === 'ACTIVE') {
       return NextResponse.json(
-        { success: false, error: 'Cannot update request', message: 'Only pending requests can be updated' },
+        {
+          success: false,
+          error: 'Cannot update request: this service is active. Please contact jesse.b@remontaservices.com.au',
+          message: 'Active requests cannot be updated',
+        },
+        { status: 400 }
+      )
+    }
+    if (!isEditable(existing.status) && !isHiddenArchived) {
+      return NextResponse.json(
+        { success: false, error: 'Cannot update request', message: 'Only pending or matching requests can be updated' },
         { status: 400 }
       )
     }
@@ -220,10 +240,12 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       },
     }).catch(() => {})
 
-    // Fire-and-forget webhook — fetch fresh participant data after any updates
-    const webhookUrl = process.env.Request_Service_Webhook
+    // Fire-and-forget webhook — fetch fresh participant data after any updates.
+    // Edits (the Save Changes button) go to the same n8n workflow as Cancel/Archive/Renew, as action 'Edit'.
+    // after() keeps the function alive until the webhook is sent; a bare promise is dropped once Vercel freezes it.
+    const webhookUrl = process.env.Cancel_Archive_Webhook
     if (webhookUrl) {
-      ;(async () => {
+      after(async () => {
         try {
           const participant = await authPrisma.participant.findUnique({
             where: { id: existing.participantId },
@@ -232,11 +254,11 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
               relationshipToClient: true, fundingType: true, conditions: true, additionalInfo: true,
             },
           })
-          await fetch(webhookUrl, {
+          const res = await fetch(webhookUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              action:               'edit',
+              action:               'Edit',
               zohoRecordId:         updatedRequest.zohoRecordId ?? null,
               userId,
               serviceRequestId:     id,
@@ -255,10 +277,11 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
               additionalInfo:       participant?.additionalInfo       ?? null,
             }),
           })
+          if (!res.ok) console.error('[Webhook] Edit service request webhook returned', res.status)
         } catch (err) {
           console.error('[Webhook] Edit service request webhook failed:', err)
         }
-      })()
+      })
     }
 
     return NextResponse.json({ success: true, message: 'Service request updated successfully', data: updatedRequest })

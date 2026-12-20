@@ -1,28 +1,28 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { useProfilePreview } from "@/hooks/useProfilePreview";
-import QueryProvider from "@/providers/QueryProvider";
 import WorkerProfileView from "@/components/profile/WorkerProfileView";
+import ProfileResume from "@/components/profile/ProfileResume";
 import Loader from "@/components/ui/Loader";
 import "@/app/styles/profile-preview.css";
 import { checkRequiredSections } from "@/utils/profileSections";
-
-const N8N_WEBHOOK_URL = "https://n8n.srv1137899.hstgr.cloud/webhook/ea912076-f38d-4484-bd05-40e6cb5ae6c1";
+import { captureProfileJpeg } from "@/lib/profileImage";
+import { applyForJob } from "@/features/worker/apply";
+import { resumeContent, rolesLine } from "@/features/worker/resume";
 
 interface ApplyModalProps {
   jobTitle: string;
   jobId: string;
-  jobZohoId: string;
   jobService?: string | null;
   onClose: () => void;
   onApplied: () => void;
   initialStep?: 'prompt' | 'profile';
 }
 
-function ApplyModalContent({ jobTitle, jobId, jobZohoId, jobService, onClose, onApplied, initialStep = 'prompt' }: ApplyModalProps) {
+function ApplyModalContent({ jobTitle, jobId, jobService, onClose, onApplied, initialStep = 'prompt' }: ApplyModalProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const applyJobId = searchParams.get('apply');
@@ -35,37 +35,22 @@ function ApplyModalContent({ jobTitle, jobId, jobZohoId, jobService, onClose, on
     onClose();
   };
 
+  // The profile as a one-page resume (ProfileResume, drawn off screen; was the dialog's own view, D3, until 2026-12-14):
+  // its image goes with the application, which n8n is told about by the api's outbox (apply-profile-image U1). The image
+  // is made in the browser only (D7) and never blocks the application.
+  const resumeRef = useRef<HTMLDivElement>(null);
+
   const handleApply = async () => {
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      const res = await fetch('/api/worker/jobs/apply', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jobId }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setSubmitError(data.error ?? 'Something went wrong. Please try again.');
+      const image = resumeRef.current ? await captureProfileJpeg(resumeRef.current) : null;
+      const result = await applyForJob(jobId, image);
+      if (!result.ok) {
+        setSubmitError(result.message);
         return;
       }
-
-      // Fire-and-forget webhook — does not block or fail the apply flow
-      const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ');
-      const userId = profileData?.userId ?? '';
-      fetch(N8N_WEBHOOK_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fullName,
-          userId,
-          zohoId: jobZohoId,
-        }),
-      }).catch(() => {}); // silently ignore webhook errors
-
       setStep('success');
-    } catch {
-      setSubmitError('Network error. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -118,20 +103,8 @@ function ApplyModalContent({ jobTitle, jobId, jobZohoId, jobService, onClose, on
       ? `${profile.firstName[0]}${profile.lastName[0]}`
       : "U";
 
-  const servicesText =
-    services && services.length > 0
-      ? services
-          .flatMap((service: any) => {
-            if (
-              service.categoryName === "Therapeutic Supports" &&
-              service.subcategories?.length > 0
-            ) {
-              return service.subcategories.map((sub: any) => sub.subcategoryName);
-            }
-            return [service.categoryName];
-          })
-          .join(" / ")
-      : "Support Worker";
+  const servicesText = rolesLine(services);
+  const resume = useMemo(() => (profileData ? resumeContent(profileData) : null), [profileData]);
 
   /* ── Backdrop (shared) ── */
   return (
@@ -273,7 +246,15 @@ function ApplyModalContent({ jobTitle, jobId, jobZohoId, jobService, onClose, on
                   additionalInfo={additionalInfo}
                   isAdminView={false}
                   isPublicView={true}
+                  allOpen
                 />
+              </div>
+            )}
+
+            {/* The resume the Apply sends as its image: laid out off screen, never seen or reached here */}
+            {resume && (
+              <div className="resume-offscreen" aria-hidden="true" inert>
+                <ProfileResume ref={resumeRef} content={resume} />
               </div>
             )}
           </div>
@@ -299,7 +280,7 @@ function ApplyModalContent({ jobTitle, jobId, jobZohoId, jobService, onClose, on
                       if (applyJobId) params.set('applyJobId', applyJobId);
                       params.set('applyJobTitle', encodeURIComponent(jobTitle));
                       sessionStorage.setItem('remonta_apply_context', JSON.stringify({ applyJobId: applyJobId ?? jobId, applyJobTitle: jobTitle }));
-                      router.push(`/dashboard/worker/profile-building?${params.toString()}`);
+                      router.push(`/dashboard/worker/profile?${params.toString()}`);
                     }}
                     className="text-xs underline font-semibold text-amber-700 cursor-pointer mt-0.5"
                   >
@@ -332,7 +313,7 @@ function ApplyModalContent({ jobTitle, jobId, jobZohoId, jobService, onClose, on
                       // stored value is never an empty string.
                       JSON.stringify({ applyJobId: applyJobId ?? jobId, applyJobTitle: jobTitle })
                     );
-                    router.push(`/dashboard/worker/profile-building?${params.toString()}`);
+                    router.push(`/dashboard/worker/profile?${params.toString()}`);
                   }}
                   disabled={isLoading}
                   className="px-5 py-2.5 rounded-2xl border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
@@ -357,10 +338,9 @@ function ApplyModalContent({ jobTitle, jobId, jobZohoId, jobService, onClose, on
 
 export default function ApplyModal(props: ApplyModalProps) {
   return (
+    // The app's one query cache: the profile it shows is the one the rest of the dashboard holds (bug 2026-10-16).
     <Suspense>
-      <QueryProvider>
-        <ApplyModalContent {...props} />
-      </QueryProvider>
+      <ApplyModalContent {...props} />
     </Suspense>
   );
 }

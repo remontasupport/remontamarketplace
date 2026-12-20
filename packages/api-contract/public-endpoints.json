@@ -12,8 +12,16 @@
     "reason": "The services list on the sign-up form, before any account exists. Returns category and sub-category names and their qualification/registration flags only; the same for every caller and cached."
   },
   {
+    "route": "GET /v1/service-requirements",
+    "reason": "Sign-up's services notice, before any account exists: the documents one catalogue service will ask for (names only, the same for everyone), cached. Per-IP and global limits."
+  },
+  {
     "route": "POST /v1/registrations/worker/photo-tickets",
     "reason": "Sign-up photo, before any account exists: a signed ticket naming one storage key the browser may fill for ten minutes, bound to type and size. Nothing is stored until confirm; per-IP and global limits."
+  },
+  {
+    "route": "POST /v1/registrations/worker/agreement-tickets",
+    "reason": "Sign-up's signed Contractor Agreement, before any account exists: a signed ticket naming one storage key the browser may fill with one PDF (at most 5 MB) for ten minutes. Nothing is stored until the sign-up is submitted; per-IP and global limits."
   },
   {
     "route": "POST /v1/registrations/worker/photo-confirmations",
@@ -34,5 +42,9 @@
   {
     "route": "POST /v1/registrations/worker",
     "reason": "Worker sign-up creates the account, so it cannot require one. Protected by reCAPTCHA v3 (fails closed) and per-IP and global rate limits."
+  },
+  {
+    "route": "GET /v1/public/workers",
+    "reason": "The marketing site's worker list (search page), for visitors without an account. Returns unsuspended workers' public cards only (name, bio, photo, suburb, state, service names, distance); no contact data, coordinates or ids beyond the worker id; per-IP and global limits, cached 60 s."
   }
 ]

@@ -21,7 +21,7 @@ export const ALERT_EMAIL = 'support@remontaservices.com.au'
 export const APP_ORIGIN = 'https://app.remontaservices.com.au'
 
 /**
- * The eight values held in Secret Manager as `<service>-<NAME>` (infrastructure-design §6, D17).
+ * The nine values held in Secret Manager as `<service>-<NAME>` (infrastructure-design §6, D17).
  * The api token pair (U1 api-identity, 2026-10-08): API_TOKEN_SECRET must equal the app's
  * `API_TOKEN_SECRET` for the same stage (Vercel Preview <-> staging, Production <-> prod);
  * API_TOKEN_SECRET_PREVIOUS holds the old value during a rotation and a throwaway random
@@ -34,6 +34,12 @@ export const SECRET_NAMES = [
   'IP_HASH_SECRET',
   'BLOB_READ_WRITE_TOKEN',
   'N8N_REGISTRATION_WEBHOOK_URL',
+  // admin-clients U1: the n8n workflow told of an admin's service request status change; staging holds `off` (never the live webhook).
+  'N8N_SERVICE_REQUEST_WEBHOOK_URL',
+  // worker-zoho-sync U1: the n8n workflow told of a worker's Account Details change (Zoho); staging holds `off` unless a test workflow.
+  'N8N_WORKER_PROFILE_WEBHOOK_URL',
+  // apply-profile-image U1: the n8n workflow told of a job application (multipart, with the profile image); staging holds `off` unless a test workflow.
+  'N8N_JOB_APPLY_WEBHOOK_URL',
   'API_TOKEN_SECRET',
   'API_TOKEN_SECRET_PREVIOUS',
 ] as const
@@ -75,6 +81,9 @@ const common = {
   DB_POOL_TIMEOUT_S: '5',
   OUTBOX_POLL_MS: '2000',
   RECONCILER_INTERVAL_MS: '300000',
+  // onboarding-tour C1: the stored completion flags keep today's meaning until C2's release switches prod to 'groups'.
+  COMPLETION_MODEL: 'legacy',
+  COMPLETION_SYNC_INTERVAL_MS: '300000',
   MAX_EVENT_LOOP_DELAY_MS: '200',
 } as const
 
@@ -104,7 +113,11 @@ export const STAGES: Readonly<Record<Stage, StageConfig>> = {
     stage: 'prod',
     serviceName: 'remonta-api',
     minInstances: 1,
-    maxInstances: 4,
+    // Ten (worker-profile-api U1, U1-SCL-03): 10,000 workers an hour is ~25 req/s sustained and
+    // 125 req/s in a burst; one instance carries the sustained rate, the rest is headroom.
+    // Ten instances all month would be about ten times the always-on cost (README, Cost);
+    // the A$300 billing budget and the 5xx-ratio alert report a sustained overload first.
+    maxInstances: 10,
     cpu: '1',
     memory: '1Gi',
     concurrency: 80,
@@ -116,7 +129,9 @@ export const STAGES: Readonly<Record<Stage, StageConfig>> = {
       RECAPTCHA_ALLOWED_HOSTNAMES: 'app.remontaservices.com.au',
       PHOTO_BUCKET: 'remonta-api-photos',
       PHOTO_PUBLIC_BASE_URL: 'https://storage.googleapis.com/remonta-api-photos',
-      MAX_IN_FLIGHT: '128',
+      // Below the instance's concurrency (80) so the in-flight signal can fire before Cloud
+      // Run queues (U1-SCL-03, NFR pattern P2); the same value as staging.
+      MAX_IN_FLIGHT: '64',
     },
   },
 }

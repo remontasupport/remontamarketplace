@@ -120,6 +120,18 @@ export default function RootLayout({
         "position": 6,
         "name": "Privacy Policy",
         "item": `${siteUrl}/policy`
+      },
+      {
+        "@type": "ListItem",
+        "position": 7,
+        "name": "Terms & Conditions",
+        "item": `${siteUrl}/terms`
+      },
+      {
+        "@type": "ListItem",
+        "position": 8,
+        "name": "Code of Conduct",
+        "item": `${siteUrl}/code-of-conduct`
       }
     ]
   }
