@@ -2,6 +2,7 @@ import { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
+import { FindSupportLink } from '@/components/intake/FindSupportLink'
 import { PortableText } from '@portabletext/react'
 import Footer from "@/components/ui/layout/Footer"
 import { getArticleBySlug, type Article } from "@/lib/sanity/client"
@@ -131,9 +132,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
                 </p>
 
                 <div className="sidebar-buttons">
-                  <Link href="/find-support" className="sidebar-button primary">
-                    Find support
-                  </Link>
+                  <FindSupportLink className="sidebar-button primary">Find support</FindSupportLink>
                   <Link href="/provide-support" className="sidebar-button secondary">
                     Provide support
                   </Link>

@@ -6,7 +6,8 @@ export const EMBED_PARAM = "embed";
 export const isEmbedded = (params: { get(name: string): string | null }) => params.get(EMBED_PARAM) === "1";
 export const withEmbed = (path: string, embedded: boolean) => (embedded ? `${path}${path.includes("?") ? "&" : "?"}${EMBED_PARAM}=1` : path);
 
-export type IntakeFrameMessage = { type: "remonta-intake:height"; height: number } | { type: "remonta-intake:done" };
+/** `close`: Escape pressed inside the frame (the parent page never sees those keys). */
+export type IntakeFrameMessage = { type: "remonta-intake:height"; height: number } | { type: "remonta-intake:done" } | { type: "remonta-intake:close" };
 
 export function postToParent(message: IntakeFrameMessage): void {
   if (typeof window === "undefined" || window.parent === window) return;
