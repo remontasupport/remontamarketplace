@@ -35,7 +35,7 @@ this file is fixed in the same PR as any change.
   in production the app and the marketing site only; on previews and locally also `https://*.vercel.app` and localhost.
 - **The modal** (apps/web `src/components/intake/`, client-intake U3): "Find support" in the header, the mobile menu
   and the newsroom sidebar goes to `/find-support` and opens the modal once that page shows; the home page's hero
-  button opens it in place. A new-tab click or no JavaScript simply reaches `/find-support`. The form is loaded
+  button opens it in place. The Get in Touch page (`/contact`) opens it by itself once the page has loaded. A new-tab click or no JavaScript simply reaches `/find-support`. The form is loaded
   in the background when the page is idle, so it opens at once. X, Escape (in the page or the form) and the backdrop
   close it; focus stays inside while open and returns to the link after. Closing keeps what was typed; after a sent
   request the next opening starts afresh. Full screen under 640px. `NEXT_PUBLIC_INTAKE_APP_URL` (default
