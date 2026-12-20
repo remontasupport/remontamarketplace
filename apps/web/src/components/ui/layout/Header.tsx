@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { ChevronDownIcon, Bars3Icon, XMarkIcon } from '@heroicons/react/24/outline'
 import '@/styles/header.css'
 import { FindSupportLink } from '@/components/intake/FindSupportLink'
-import { FIND_SUPPORT_PATH, INTAKE_MODAL_PAGE } from '@/components/intake/intakeFrame'
+import { FIND_SUPPORT_PATH } from '@/components/intake/intakeFrame'
 import { useIntakeModal } from '@/components/intake/IntakeModal'
 
 interface NavigationItem {
@@ -123,10 +123,10 @@ export default function Header() {
 
   // Reusable function to handle mobile menu navigation
   const handleMobileNavigation = (href: string) => {
-    // "Find support": Get in Touch, then the intake modal over it (client-intake U3).
+    // "Find support": its page, then the intake modal over it (client-intake U3).
     if (href === FIND_SUPPORT_PATH && intakeModal) {
       setMobileMenuOpen(false)
-      intakeModal.openAt(INTAKE_MODAL_PAGE)
+      intakeModal.openAt(FIND_SUPPORT_PATH)
       return
     }
     setIsNavigating(true)

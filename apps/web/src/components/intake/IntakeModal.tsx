@@ -4,8 +4,9 @@
 // loaded in the background when the page is idle, so opening only shows it. One frame per page: closing keeps what was
 // typed; after the request is sent, closing starts the next opening afresh. On phones the modal fills the screen.
 //
-// `openAt(path)`: from the navigation, Find support first goes to the Get in Touch page, and the modal opens once that
-// page shows. The frame lives in the root layout, so it is still loaded after the move.
+// `openAt(path)`: from the navigation, Find support first goes to its page, and the modal opens once that page shows
+// (it opened over whatever page you were on, e.g. Get in Touch, which read as odd). The frame lives in the root layout,
+// so it is still loaded after the move.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { XMarkIcon } from '@heroicons/react/24/outline'

@@ -34,7 +34,7 @@ this file is fixed in the same PR as any change.
 - **Who may frame it**: `Content-Security-Policy: frame-ancestors` on `/get-started*` (`apps/app/src/config/intakeFrame.ts`):
   in production the app and the marketing site only; on previews and locally also `https://*.vercel.app` and localhost.
 - **The modal** (apps/web `src/components/intake/`, client-intake U3): "Find support" in the header, the mobile menu
-  and the newsroom sidebar goes to Get in Touch (`/contact`) and opens the modal once that page shows; the home page's hero
+  and the newsroom sidebar goes to `/find-support` and opens the modal once that page shows; the home page's hero
   button opens it in place. A new-tab click or no JavaScript simply reaches `/find-support`. The form is loaded
   in the background when the page is idle, so it opens at once. X, Escape (in the page or the form) and the backdrop
   close it; focus stays inside while open and returns to the link after. Closing keeps what was typed; after a sent
