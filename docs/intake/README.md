@@ -19,6 +19,21 @@ this file is fixed in the same PR as any change.
    - to the person, "we've received your request" with a link to the client sign-up.
    Each is idempotent on the event id; the outbox retries failures (6 attempts) and marks a deleted intake DEAD.
 
+## The page (client-intake U2)
+
+- **App `/get-started`**: the form-engine definition `clientIntake.ts` in four steps (who it is for · contact details ·
+  suburb, services, funding, start · note and consent). The rules are the contract's; the option words are the schema's.
+  Without `NEXT_PUBLIC_API_URL` or the reCAPTCHA key it shows "temporarily unavailable", like the worker sign-up.
+- **Who it is for** decides what is asked: the organisation only for a support coordinator, the participant's name only
+  when the person fills it in for someone else (`showWhen`). A hidden field is neither checked nor sent.
+- **`?embed=1`**: the marketing site's modal (U3) frames the page. No header, and the thank-you page stays embedded.
+  The page posts `{type:'remonta-intake:height', height}` whenever its height changes and, on the thank-you page,
+  `{type:'remonta-intake:done'}`. The messages carry no personal data; the modal must check that `event.origin` is the
+  app's origin. "Create your account" opens in the top window.
+- **Who may frame it**: `Content-Security-Policy: frame-ancestors` on `/get-started*` (`apps/app/src/config/intakeFrame.ts`):
+  in production the app and the marketing site only; on previews and locally also `https://*.vercel.app` and localhost.
+- **Thank-you**: `/get-started/thank-you` repeats the api's accepted message and offers the client sign-up.
+
 ## Endpoint
 
 | | |
@@ -79,4 +94,8 @@ Locally `EMAIL_MODE=log` prints both emails instead of sending them.
 | Emails | `apps/api/src/modules/notifications/intake-emails.ts` (templates' `layout`, `button`, `escapeHtml`) |
 | Prisma model, migration | `packages/db/prisma/schema.prisma` (`ClientIntake`), `packages/db/prisma/migrations/20261220120000_client_intakes/` |
 | Tests | `apps/api/test/intake/` (units; `intake.int.test.ts` on PostGIS), `packages/api-contract/test/intake.test.ts`, `packages/schemas/src/schema/clientIntakeSchema.test.ts` |
+| Page, definition | `apps/app/src/app/get-started/` (page, thank-you), `apps/app/src/features/forms/definitions/clientIntake.ts`, `ClientIntakeWizard.tsx` |
+| Modal messages, framing | `apps/app/src/features/intake/` (`embed.ts`, `IntakeFrameBridge.tsx`), `apps/app/src/config/intakeFrame.ts` |
+| Field kinds `choice`, `longText`, `showWhen` | `packages/form-engine/src/` (`types.ts`, `kinds.ts`, `form.ts`), `apps/app/src/components/ui/form-wizard/fields.tsx`, `apps/app/src/features/forms/FormWizard.tsx` |
+| Page tests | `apps/app/src/features/forms/clientIntake.test.ts`, `apps/app/src/config/intakeFrame.test.ts`, `packages/form-engine/test/choice-showwhen.test.ts` |
 | OpenAPI | `packages/api-contract/openapi.json` (`pnpm --filter @remonta/api-contract openapi`) |

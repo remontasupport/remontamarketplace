@@ -69,6 +69,9 @@ export const SIGN_THE_AGREEMENT = "Please sign the agreement";
 
 export const KINDS: Record<FieldDef["kind"], KindRules> = {
   text: plain,
+  longText: plain,
+  // Empty until picked: the contract's enum refuses "" with its own message.
+  choice: plain,
   email: plain,
   phone: { ...plain, sanitise: constrainAuMobileInput },
   password: plain,

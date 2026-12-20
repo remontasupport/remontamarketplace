@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import PhotoUpload from "@/components/forms/fields/PhotoUpload";
 import { ACCEPTED_IMAGE_TYPES } from "@remonta/schemas/image-type";
 import type { UploadProgress } from "@remonta/form-engine";
@@ -42,6 +43,63 @@ export function TextField({ label, hint, type = "text", value, onChange, onBlur,
       <Label className="text-base font-poppins font-semibold text-gray-900">{label}</Label>
       {hint && <p className="text-sm text-gray-600 font-poppins mt-1">{hint}</p>}
       <Input type={type} className="text-base font-poppins mt-2" value={value} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} aria-invalid={!!error} disabled={disabled} />
+      <FieldError message={error} />
+    </div>
+  );
+}
+
+// ---- choice (client-intake U2) ------------------------------------------------------
+
+export interface ChoiceFieldProps {
+  label: string;
+  hint?: string;
+  options: readonly { value: string; label: string; hint?: string }[];
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+  name: string;
+}
+
+/** One of a few options, as cards: a radio group, so the arrow keys move between them and a screen reader says which is picked. */
+export function ChoiceField({ label, hint, options, value, onChange, error, name }: ChoiceFieldProps) {
+  return (
+    <fieldset aria-invalid={!!error}>
+      <legend className="text-base font-poppins font-semibold text-gray-900">{label}</legend>
+      {hint && <p className="text-sm text-gray-600 font-poppins mt-1">{hint}</p>}
+      <div role="radiogroup" className="mt-2 grid gap-2 sm:grid-cols-2">
+        {options.map((o) => {
+          const picked = o.value === value;
+          return (
+            <label
+              key={o.value}
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-poppins transition-colors ${picked ? "border-[#0C1628] bg-[#0C1628]/5" : "border-gray-200 hover:border-gray-400"}`}
+            >
+              <input type="radio" name={name} value={o.value} checked={picked} onChange={() => onChange(o.value)} className="mt-1 accent-[#0C1628]" />
+              <span>
+                <span className="block text-sm font-medium text-gray-900">{o.label}</span>
+                {o.hint && <span className="block text-xs text-gray-600 mt-0.5">{o.hint}</span>}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      <FieldError message={error} />
+    </fieldset>
+  );
+}
+
+// ---- long text (client-intake U2) --------------------------------------------------
+
+export function LongTextField({ label, hint, value, onChange, onBlur, error, maxLength, placeholder }: Omit<TextFieldProps, "type" | "autoComplete" | "disabled" | "disabledHint"> & { maxLength: number; placeholder?: string }) {
+  const over = value.length > maxLength;
+  return (
+    <div>
+      <Label className="text-base font-poppins font-semibold text-gray-900">{label}</Label>
+      {hint && <p className="text-sm text-gray-600 font-poppins mt-1">{hint}</p>}
+      <Textarea className="text-base font-poppins mt-2 min-h-28" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} aria-invalid={!!error || over} />
+      <p className={`text-xs font-poppins mt-1 text-right ${over ? "text-red-500" : "text-gray-500"}`} aria-live="polite">
+        {value.length} / {maxLength}
+      </p>
       <FieldError message={error} />
     </div>
   );

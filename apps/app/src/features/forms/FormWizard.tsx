@@ -5,9 +5,9 @@
 // a definition file, not new screens.
 import { useEffect, useMemo, useState } from "react";
 import { Controller, useController, useWatch, type Control, type FieldErrors } from "react-hook-form";
-import { KINDS, type Backend, type EmailCodeField as EmailCodeDef, type FieldDef, type FormDefinition, type LocalityValue, type UploadProgress } from "@remonta/form-engine";
+import { isShown, KINDS, type Backend, type EmailCodeField as EmailCodeDef, type FieldDef, type FormDefinition, type LocalityValue, type UploadProgress } from "@remonta/form-engine";
 import { AgreementSlot } from "./AgreementSlot";
-import { ConsentField, EmailCodeField, FieldLoading, LocalityField, PasswordField, PhotoField, ServicesField, TextField } from "@/components/ui/form-wizard/fields";
+import { ChoiceField, ConsentField, EmailCodeField, FieldLoading, LocalityField, LongTextField, PasswordField, PhotoField, ServicesField, TextField } from "@/components/ui/form-wizard/fields";
 import { FormWizardView, WizardIntro } from "@/components/ui/form-wizard/FormWizardView";
 import { SERVICE_OPTIONS } from "@/constants";
 import { fetchServiceRequirements } from "./adapters/serviceRequirements";
@@ -54,8 +54,11 @@ function FieldSlot({ field, control, errors, backend, uploader, wizard, definiti
   // (e.g. the password until the email is verified).
   const gate = useWatch({ control, name: field.enabledWhen ?? "__none__" });
   const shown = useWatch({ control, name: field.visibleWhen ?? "__none__" });
+  // showWhen (client-intake U2): only for some options of a choice; hidden, it is not checked or sent (the engine).
+  const controller = useWatch({ control, name: field.showWhen?.field ?? "__none__" });
   const disabled = !!field.enabledWhen && !gate;
   if (field.visibleWhen && !shown) return null;
+  if (field.showWhen && !isShown(field, { [field.showWhen.field]: controller })) return null;
   switch (field.kind) {
     case "text":
     case "email":
@@ -79,6 +82,24 @@ function FieldSlot({ field, control, errors, backend, uploader, wizard, definiti
               error={error}
               disabled={disabled}
             />
+          )}
+        />
+      );
+    case "choice":
+      return (
+        <Controller
+          name={field.name}
+          control={control}
+          render={({ field: f }) => <ChoiceField name={field.name} label={field.label ?? field.name} hint={field.hint} options={field.options} value={(f.value as string) ?? ""} onChange={f.onChange} error={error} />}
+        />
+      );
+    case "longText":
+      return (
+        <Controller
+          name={field.name}
+          control={control}
+          render={({ field: f }) => (
+            <LongTextField label={field.label ?? field.name} hint={field.hint} maxLength={field.maxLength} placeholder={field.placeholder} value={(f.value as string) ?? ""} onChange={f.onChange} onBlur={f.onBlur} error={error} />
           )}
         />
       );
