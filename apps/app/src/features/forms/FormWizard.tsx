@@ -36,6 +36,8 @@ export function FormWizard({ definition, backend }: { definition: FormDefinition
       onBack={w.back}
       onNext={w.next}
       onSubmit={w.submit}
+      submitText={definition.submitLabel}
+      lead={definition.lead}
     >
       {step.fields.map((field) => (
         <FieldSlot key={field.name} field={field} control={w.form.control} errors={w.form.formState.errors} backend={backend} uploader={field.kind === "photo" ? w.uploaderFor(field) : undefined} wizard={w} definition={definition} />

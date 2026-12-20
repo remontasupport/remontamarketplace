@@ -27,6 +27,9 @@ export const clientIntakeForm = defineForm({
   captcha: "client_intake",
   constants: { consentWordingVersion: INTAKE_CONSENT_WORDING_VERSION },
   successRedirect: INTAKE_THANK_YOU,
+  // Not a sign-up: no account, no password. The answers go to the client care team.
+  submitLabel: "Submit",
+  lead: "No account needed. Tell us what support you need and our client care team will contact you within 1 business day.",
   steps: [
     {
       title: "Who is this support for?",

@@ -39,6 +39,11 @@ describe("the client intake form", () => {
     expect(self).not.toHaveProperty("organisationName");
   });
 
+  it("is not a sign-up: Submit, and says no account is needed", () => {
+    expect(clientIntakeForm.submitLabel).toBe("Submit");
+    expect(clientIntakeForm.lead).toMatch(/No account needed/);
+  });
+
   it("keeps the modal's ?embed=1 through to the thank-you page", () => {
     expect(withEmbed(INTAKE_THANK_YOU, true)).toBe("/get-started/thank-you?embed=1");
     expect(withEmbed(INTAKE_THANK_YOU, false)).toBe("/get-started/thank-you");

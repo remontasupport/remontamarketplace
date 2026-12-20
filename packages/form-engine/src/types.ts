@@ -140,4 +140,8 @@ export interface FormDefinition<C extends ContractDef = ContractDef> {
   intro?: { title: string; text: string; button: string; notice?: { title: string; text: string; proceed: string; cancel: string } };
   steps: StepDef[];
   successRedirect: string;
+  /** The last step's button (client-intake U2: "Submit"); the renderer's default is the sign-up's. */
+  submitLabel?: string;
+  /** One line above every step, e.g. that no account is needed. */
+  lead?: string;
 }
