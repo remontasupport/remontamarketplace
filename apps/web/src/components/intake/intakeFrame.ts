@@ -10,6 +10,9 @@ export const INTAKE_FRAME_URL = `${INTAKE_APP_ORIGIN}/get-started?embed=1`
 /** Where a "Find support" link goes without JavaScript, or opened in a new tab. */
 export const FIND_SUPPORT_PATH = '/find-support'
 
+/** Where a plain click on "Find support" goes: the Get in Touch page, with the intake modal opening once it shows. */
+export const INTAKE_MODAL_PAGE = '/contact'
+
 export type IntakeFrameMessage = { type: 'remonta-intake:height'; height: number } | { type: 'remonta-intake:done' } | { type: 'remonta-intake:close' }
 
 /** A message from the intake frame, or null for anything else (another origin, another shape). */
