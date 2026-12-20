@@ -726,6 +726,37 @@
   line-height: 1.5;
 }
 
+/* "I want to find support": the sign-up link, then a request without an account (the intake modal) */
+.signup-option-link {
+  display: block;
+}
+
+.signup-option-help {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #E5E7EB;
+  background: none;
+  text-align: left;
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #4B5563;
+  cursor: pointer;
+}
+
+.signup-option-help span {
+  font-weight: 600;
+  color: var(--brand-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.signup-option-help:hover span {
+  text-decoration-thickness: 2px;
+}
+
 /* Utility classes */
 .sr-only {
   position: absolute;

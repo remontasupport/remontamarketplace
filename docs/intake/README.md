@@ -33,11 +33,11 @@ this file is fixed in the same PR as any change.
   app's origin. "Create your account" opens in the top window.
 - **Who may frame it**: `Content-Security-Policy: frame-ancestors` on `/get-started*` (`apps/app/src/config/intakeFrame.ts`):
   in production the app and the marketing site only; on previews and locally also `https://*.vercel.app` and localhost.
-- **The modal** (apps/web `src/components/intake/`, client-intake U3): "Find support" in the header, the mobile menu
-  and the newsroom sidebar goes to `/find-support` and opens the modal once that page shows; the home page's hero
-  button opens it in place. The Get in Touch page (`/contact`) opens it by itself once the page has loaded. A new-tab click or no JavaScript simply reaches `/find-support`. The form is loaded
+- **The modal** (apps/web `src/components/intake/`, client-intake U3): opened only from the header's Sign up menu
+  (desktop and mobile), by "Just need help now? Request a service without an account" inside the "I want to find
+  support" card. Every "Find support" link is a plain link to `/find-support`. The form is loaded
   in the background when the page is idle, so it opens at once. X, Escape (in the page or the form) and the backdrop
-  close it; focus stays inside while open and returns to the link after. Closing keeps what was typed; after a sent
+  close it; focus stays inside while open. Closing keeps what was typed; after a sent
   request the next opening starts afresh. Full screen under 640px. `NEXT_PUBLIC_INTAKE_APP_URL` (default
   `https://app.remontaservices.com.au`) names the app; messages from any other origin are ignored.
 - **Thank-you**: `/get-started/thank-you` repeats the api's accepted message and offers the client sign-up.
