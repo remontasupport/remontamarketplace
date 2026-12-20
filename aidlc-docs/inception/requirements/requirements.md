@@ -66,3 +66,14 @@ dropped mobile number (separate one-line fix).
 - **O5** Page address `app.remontaservices.com.au/get-started`.
 - **O6** How long intake rows are kept (personal data with no account behind it): proposed 24 months, then deleted by
   a scheduled job (a later unit).
+
+## Decisions (user, 2026-12-20)
+
+- Earlier: email only (no admin list, no Zoho CRM); production inbox `clientcare@remontaservices.com.au`; coordinators
+  as an option; the Zoho pages unchanged.
+- **O1 yes**: the participant's first and last name when a family member or coordinator fills it in.
+- **O2 yes**: a confirmation email to the person.
+- **O3 clientcare@ on staging too**: `INTAKE_NOTIFY_TO` is `clientcare@remontaservices.com.au` on both stages; on
+  staging the subject starts `[STAGING]`.
+- **O4 later**: the thank-you button opens the normal sign-up; prefill is a follow-up.
+- O5 (`/get-started`) and O6 (24 months, a later unit): proposed defaults, awaiting approval with the plan.

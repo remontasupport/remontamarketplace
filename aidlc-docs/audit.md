@@ -6648,3 +6648,12 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **User input (2026-12-20):** "okay go ahead"
 
 **AI action (2026-12-20):** targeted inventory of the contract, api, database, form-engine and client sign-up patterns, then requirements.
+
+**AI action (2026-12-20):** inventory done; `inception/requirements/requirements.md` (R1-R8, O1-O6) and
+`inception/plans/execution-plan.md` (U1 `intake-api` -> U2 `intake-app` -> U3 `intake-links`) written and pushed
+(`d9ab281`). Four questions asked.
+
+**User input (2026-12-20, answers):** participant's name "Yes (Recommended)"; confirmation email "Yes (Recommended)"; test inbox "clientcare@ anyway"; prefill "Later (Recommended)".
+
+**AI action (2026-12-20):** decisions recorded in requirements.md; staging emails to clientcare@ carry `[STAGING]` in the
+subject. O5 and O6 put to the user with the plan.
