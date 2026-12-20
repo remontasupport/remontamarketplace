@@ -1,0 +1,68 @@
+# Requirements: client-intake (a public intake form, no account needed)
+
+Opened 2026-12-20. Record branch `aidlc/client-intake` (from `aidlc/share-profile-resume` `6862638`, `main` `3822df1` merged in).
+
+## Goal
+
+A person looking for support, or someone acting for them, leaves basic details without creating an account. Remonta's
+client care team is emailed and follows up. Afterwards the person may go on to sign up. This form takes over the Zoho
+"Referral & Service Request Form"; the Zoho form and its two pages stay as they are.
+
+## Today (targeted inventory, `main` `3822df1`)
+
+- **Client calls to action** on apps/web all go to app `/registration/clients` (hand-built react-hook-form; posts to the
+  Next routes `/api/auth/register/client|coordinator`; reads no prefill). `completingFormAs`: `self | coordinator`
+  (`client` commented out); funding `ndis | aged-care | insurance | private | other`.
+- **Zoho referral form**: iframe on web `/registration/user` and app `/registration/client`; nothing links to either.
+- **apps/api patterns to copy**: public POST with CAPTCHA (`submitWorkerRegistration`: `bot.captcha`, ip + global limits,
+  `audit`); one transaction for row + audit + `enqueue` (`register-worker.ts`); outbox payloads carry ids only;
+  `notification.handlers.ts` + `templates.ts` + `Mailer` (`EMAIL_MODE=log` locally). No handler mails a fixed internal
+  address yet; no config variable for one.
+- **Form engine kinds**: text, email, phone, password, locality, services, photo, consent, agreement, emailCode. **No
+  single choice and no long text.** A kind = `kinds.ts` entry + one component in `fields.tsx` + one `FieldSlot` case.
+- **Database**: `FundingType { NDIS AGED_CARE INSURANCE PRIVATE OTHER }` exists; `au_localities` for the suburb.
+- **apps/app middleware** guards only `/dashboard`, `/admin`, `/apply`: a new page is public without changes.
+
+## Functional requirements (proposed)
+
+- **R1 The form**, a form-engine definition on a public apps/app page (`/get-started`, O5), one or two screens:
+  1. Who is filling it in: *myself* / *a family member or carer* / *a support coordinator* (new `choice` kind).
+  2. Coordinator only: organisation name (optional).
+  3. Contact: first name, last name, phone (AU mobile), email.
+  4. O1: the participant's first and last name, when not *myself*.
+  5. Suburb (`locality`).
+  6. Support needed (`services`, the live catalogue).
+  7. Funding: NDIS / Aged care / Insurance / Private / Other (`choice`; the `FundingType` values).
+  8. When: as soon as possible / within a month / just exploring (`choice`).
+  9. Anything else, optional, up to 1,000 characters (new `longText` kind).
+  10. Consent to be contacted, linking the Privacy Policy (`consent`).
+  No NDIS number, date of birth or health details: those belong to the sign-up.
+- **R2 The endpoint**: `POST /v1/intakes/client`, public, reCAPTCHA action `client_intake`, 5 per hour per IP and 300
+  per hour overall, 8 KB body, audit `CLIENT_INTAKE_RECEIVED`. Answers 202 `accepted`. One transaction: the row, the
+  audit row, the outbox event `ClientIntakeReceived { intakeId }`.
+- **R3 The table** `client_intakes`: the answers above, the consent wording version, `createdAt`. Expand-only migration
+  with a `down.sql`.
+- **R4 The email to the team**: the outbox handler reads the row and sends every answer to `INTAKE_NOTIFY_TO`
+  (production `clientcare@remontaservices.com.au`; staging O3), reply-to the person's email. Retried by the outbox.
+- **R5 O2**: a short "we've received your request" email to the person.
+- **R6 After submitting**: a thank-you page ("Our client care team will contact you within 1 business day") with
+  "Create your account" to `/registration/clients`. O4: whether the sign-up is prefilled.
+- **R7 Buttons on the marketing site** point to the form: `/find-support` (top and bottom), the home search results,
+  the worker profile pop-up, the area pages. Header *Sign Up* and the coordinator pages unchanged; the Zoho pages
+  unchanged.
+- **R8 Docs**: `docs/intake/README.md` (flow, endpoint, table, email), in the same PR as the code.
+
+## Not in this cycle
+
+Admin dashboard list of intakes; Zoho CRM records; matching an intake to an account created later; the contact form's
+dropped mobile number (separate one-line fix).
+
+## Open questions
+
+- **O1** Ask the participant's name when a family member or coordinator fills it in?
+- **O2** Send the person a confirmation email?
+- **O3** Staging (every preview) emails: to whom? Not clientcare, or the team receives test requests.
+- **O4** Prefill the client sign-up from the intake now (the hand-built sign-up learns to read it), or later?
+- **O5** Page address `app.remontaservices.com.au/get-started`.
+- **O6** How long intake rows are kept (personal data with no account behind it): proposed 24 months, then deleted by
+  a scheduled job (a later unit).

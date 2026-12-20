@@ -3,9 +3,9 @@
 ## Project Information
 - **Project**: Remonta marketplace monorepo (`apps/app`, `apps/web`, `apps/api`, `packages/*`, `infra/`)
 - **Project Type**: Brownfield
-- **Current Cycle**: none. `share-profile-resume` closed 2026-12-17 (`aidlc-docs/archive/share-profile-resume/`). A new cycle branches its record from `aidlc/share-profile-resume`.
+- **Current Cycle**: `client-intake` (opened 2026-12-20): a public intake form, no account needed (`aidlc-docs/inception/`).
 - **Parked**: `document-expiry` (`aidlc-docs/archive/document-expiry/PARKED.md`: resume steps). `feat/expiry-extract-api` `722f568` must NOT be merged before both `ANTHROPIC_API_KEY` secrets exist.
-- **Current Stage**: between cycles.
+- **Current Stage**: INCEPTION -- requirements and the execution plan written; waiting for approval and O1-O6.
 
 ## Previous cycles (archived, read-only)
 
