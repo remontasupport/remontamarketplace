@@ -41,7 +41,8 @@ import { useRecaptcha } from "./adapters/useRecaptcha";
 
 type Values = Record<string, unknown>;
 
-export function useFormWizard(def: FormDefinition, backend: Backend) {
+/** `onAccepted`: runs with the form's values once the api accepts them, before the page moves on (client-intake: the sign-up prefill). */
+export function useFormWizard(def: FormDefinition, backend: Backend, onAccepted?: (values: Record<string, unknown>) => void) {
   const query = useSearchParams();
   const online = useOnlineStatus();
   const getCaptchaToken = useRecaptcha(backend.recaptchaSiteKey);
@@ -211,9 +212,10 @@ export function useFormWizard(def: FormDefinition, backend: Backend) {
 
   // ---- submit -------------------------------------------------------------------------
   const apply = useCallback(
-    (result: SubmitResult) => {
+    (result: SubmitResult, values: Record<string, unknown>) => {
       if (result.ok) {
         clearDraft(store, def.id);
+        onAccepted?.(values);
         window.location.href = def.successRedirect;
         return;
       }
@@ -229,7 +231,7 @@ export function useFormWizard(def: FormDefinition, backend: Backend) {
       }
       setStatus({ kind: "failed", message: result.message });
     },
-    [form, def, store],
+    [form, def, store, onAccepted],
   );
 
   const submit = useCallback(
@@ -241,7 +243,7 @@ export function useFormWizard(def: FormDefinition, backend: Backend) {
             await Promise.allSettled([...uploads.current]);
           }
           setStatus({ kind: "sending" });
-          apply(await submitToApi(def, backend, values, { query, getCaptchaToken, retry }));
+          apply(await submitToApi(def, backend, values, { query, getCaptchaToken, retry }), values);
         },
         (errors) => showFirstInvalidStep(errors as Record<string, unknown>),
       )(),

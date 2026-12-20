@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -13,6 +13,7 @@ import { Step2PersonalInfo } from "@/components/forms/clientRegistration/Step2Pe
 import { Step3FundingType } from "@/components/forms/clientRegistration/Step3FundingType";
 import { Step5AccountSetup } from "@/components/forms/clientRegistration/Step5AccountSetup";
 import { clientFormSchema, type ClientFormData, clientFormDefaults } from "@/schema/clientFormSchema";
+import { clearIntakeHandoff, HANDOFF_START_STEP, loadIntakeHandoff } from "@/features/intake/handoff";
 
 // ============================================
 // DATA TRANSFORMATION HELPERS
@@ -44,8 +45,10 @@ export default function ClientsRegistration() {
   const [showAccountErrors, setShowAccountErrors] = useState(false);
   const [isSubmitClicked, setIsSubmitClicked] = useState(false);
   const [verifiedEmail, setVerifiedEmail] = useState('');
+  // client-intake: arriving from "Create your account" after an intake, the answers are already known.
+  const [fromIntake, setFromIntake] = useState(false);
 
-  const { control, handleSubmit, formState, trigger, getValues, watch, setValue } = useForm<ClientFormData>({
+  const { control, handleSubmit, formState, trigger, getValues, watch, setValue, reset } = useForm<ClientFormData>({
     resolver: zodResolver(clientFormSchema),
     mode: "all",
     reValidateMode: "onChange",
@@ -55,6 +58,17 @@ export default function ClientsRegistration() {
   });
 
   const errors = formState.errors;
+
+  // Read after mounting (the tab's storage does not exist on the server). Skips the welcome and the answered steps;
+  // Previous still shows them.
+  useEffect(() => {
+    const handoff = loadIntakeHandoff(window.sessionStorage);
+    if (!handoff) return;
+    reset({ ...clientFormDefaults, ...handoff });
+    setFromIntake(true);
+    setShowWelcome(false);
+    setCurrentStep(HANDOFF_START_STEP);
+  }, [reset]);
 
   // Watch completingFormAs to determine total steps
   const completingFormAs = watch("completingFormAs");
@@ -212,6 +226,7 @@ export default function ClientsRegistration() {
       }
 
       // Success - redirect to appropriate success page
+      clearIntakeHandoff(window.sessionStorage);
       router.push(successPath);
     } catch (error: any) {
       setApiError(error.message || 'Registration failed. Please try again.');
@@ -278,6 +293,11 @@ export default function ClientsRegistration() {
             </div>
           </CardHeader>
           <CardContent className="space-y-6 px-6 sm:px-8 lg:px-12 py-8 pb-12">
+            {fromIntake && (
+              <p role="status" className="rounded-lg bg-[#EDEFF3] p-4 text-sm font-poppins text-[#0C1628]">
+                We&apos;ve filled in what you told us. Press Previous to check or change it.
+              </p>
+            )}
             {/* Conditional rendering - only renders the active step */}
             {currentStep === 1 && (
               <Step1WhoIsCompleting control={control} errors={errors} />

@@ -43,6 +43,16 @@ export function defineForm<C extends ContractDef>(def: FormDefinition<C>): FormD
         const target = def.steps.slice(0, stepIndex + 1).flatMap((x) => x.fields).find((x) => x.name === f.for);
         if (!target || target.kind !== "email") problems.push(`emailCode ${f.name}: ${f.for} is not an email field on this or an earlier step`);
       }
+      if (f.kind === "choice") {
+        if (f.options.length < 2) problems.push(`choice ${f.name}: needs at least two options`);
+        const rule = shape[f.name];
+        for (const o of f.options) if (rule && !rule.safeParse(o.value).success) problems.push(`choice ${f.name}: the contract refuses ${o.value}`);
+      }
+      if (f.showWhen) {
+        const control = def.steps.slice(0, stepIndex + 1).flatMap((x) => x.fields).find((x) => x.name === f.showWhen!.field);
+        if (!control || control.kind !== "choice") problems.push(`${f.name}: showWhen ${f.showWhen.field} is not a choice on this or an earlier step`);
+        else for (const v of f.showWhen.in) if (!control.options.some((o) => o.value === v)) problems.push(`${f.name}: showWhen ${v} is not an option of ${control.name}`);
+      }
       if (f.enabledWhen && !keys.includes(f.enabledWhen)) problems.push(`${f.name}: enabledWhen ${f.enabledWhen} is not a field`);
       if (f.visibleWhen && !keys.includes(f.visibleWhen)) problems.push(`${f.name}: visibleWhen ${f.visibleWhen} is not a field`);
     }
@@ -66,11 +76,35 @@ export function defaultsOf(def: FormDefinition): Record<string, unknown> {
   return Object.assign({}, ...def.steps.flatMap((s) => s.fields.map((f) => KINDS[f.kind].defaults(f))));
 }
 
-/** The form-state schema: the contract's rules, field by field. */
+/** Whether a field is on the form for these values (`showWhen`); a field without the rule always is. */
+export function isShown(field: FieldDef, values: Record<string, unknown>): boolean {
+  return !field.showWhen || field.showWhen.in.includes(values[field.showWhen.field] as string);
+}
+
+/**
+ * The form-state schema: the contract's rules, field by field. A `showWhen` field is checked only while shown: its keys
+ * take anything in the object, and a refinement applies its rules when the controlling choice says so. `when: () => true`
+ * because Zod skips an object's refinements once any field has a type error (an empty suburb on a later step), and the
+ * step being left must still see this field's message.
+ */
 export function formSchemaFor(def: FormDefinition): z.ZodObject {
   const contractShape = bodyShape(def.contract.entries[def.submitEntry] as EntryDef);
-  const entries = def.steps.flatMap((s) => s.fields.map((field) => KINDS[field.kind].schemas({ field, contractShape })));
-  return z.object(Object.assign({}, ...entries));
+  const fields = def.steps.flatMap((s) => s.fields);
+  const always = fields.filter((f) => !f.showWhen).map((field) => KINDS[field.kind].schemas({ field, contractShape }));
+  const conditional = fields.filter((f) => f.showWhen).map((field) => ({ field, rules: KINDS[field.kind].schemas({ field, contractShape }) }));
+  const loose = conditional.flatMap(({ rules }) => Object.keys(rules).map((k) => ({ [k]: z.unknown() })));
+  let schema = z.object(Object.assign({}, ...always, ...loose));
+  for (const { field, rules } of conditional) {
+    for (const [key, rule] of Object.entries(rules)) {
+      const message = (v: Record<string, unknown>) => rule.safeParse(v[key]).error?.issues[0]?.message;
+      schema = schema.refine((v) => !isShown(field, v) || rule.safeParse(v[key]).success, {
+        path: [key],
+        when: () => true,
+        error: (issue) => message(issue.input as Record<string, unknown>) ?? "Please check this field",
+      });
+    }
+  }
+  return schema;
 }
 
 /** The keys validated when leaving step `index` (0-based). */
@@ -104,6 +138,7 @@ export function toRequestBody(def: FormDefinition, values: Record<string, unknow
       .map(([key, param]) => [key, query.get(param)] as const)
       .filter(([, v]) => v !== null && v !== ""),
   );
-  const fields = def.steps.flatMap((s) => s.fields.map((f) => KINDS[f.kind].toBody(f, values)));
+  // A hidden field sends nothing, whatever was typed before it was hidden.
+  const fields = def.steps.flatMap((s) => s.fields.filter((f) => isShown(f, values)).map((f) => KINDS[f.kind].toBody(f, values)));
   return Object.assign({}, def.constants ?? {}, fromQuery, ...fields);
 }

@@ -78,12 +78,16 @@ export interface FormWizardViewProps {
   onNext: () => void;
   onSubmit: () => void;
   children: ReactNode;
+  /** The last step's button when idle; default "Complete Signup". */
+  submitText?: string;
+  /** One line above the step, e.g. "No account needed". */
+  lead?: string;
 }
 
-export function FormWizardView({ stepTitle, stepIndex, stepCount, offline, stepMessage, status, onBack, onNext, onSubmit, children }: FormWizardViewProps) {
+export function FormWizardView({ stepTitle, stepIndex, stepCount, offline, stepMessage, status, onBack, onNext, onSubmit, children, submitText = "Complete Signup", lead }: FormWizardViewProps) {
   const last = stepIndex === stepCount - 1;
   const busy = status.kind === "sending" || status.kind === "uploading" || status.kind === "retrying" || status.kind === "waiting-for-connection";
-  const submitLabel = { sending: "Submitting...", uploading: "Uploading photo...", retrying: "Still trying...", "waiting-for-connection": "Waiting for connection...", failed: "Try again", idle: "Complete Signup" }[status.kind];
+  const submitLabel = { sending: "Submitting...", uploading: "Uploading photo...", retrying: "Still trying...", "waiting-for-connection": "Waiting for connection...", failed: "Try again", idle: submitText }[status.kind];
 
   return (
     <form
@@ -106,6 +110,7 @@ export function FormWizardView({ stepTitle, stepIndex, stepCount, offline, stepM
             <Progress value={((stepIndex + 1) / stepCount) * 100} className="w-full" />
           </CardHeader>
           <CardContent className="space-y-6 px-6 sm:px-8 lg:px-12 py-8 pb-12">
+            {lead && <p className="text-sm text-gray-600 font-poppins">{lead}</p>}
             {stepTitle && <h2 className="text-2xl font-semibold text-gray-900 font-poppins">{stepTitle}</h2>}
             {children}
             {stepMessage && (
