@@ -584,6 +584,7 @@ enum AuditAction {
   SERVICE_REQUEST_STATUS_CHANGE
   DOCUMENT_VERSION_DELETE
   JOB_APPLICATION
+  CLIENT_INTAKE_RECEIVED
 }
 
 enum DocumentCategory {
@@ -631,6 +632,54 @@ enum FundingType {
   INSURANCE
   PRIVATE
   OTHER
+}
+
+/// client-intake U1: who filled in the intake.
+enum IntakeSubmitter {
+  SELF
+  FAMILY
+  COORDINATOR
+}
+
+/// client-intake U1: when the person would like support to start.
+enum IntakeStartTiming {
+  ASAP
+  WITHIN_MONTH
+  EXPLORING
+}
+
+/// client-intake U1 (2026-12-20): a request left on the public intake form, without an account
+/// (POST /v1/intakes/client; docs/intake/README.md). The client care team is emailed from the outbox.
+model ClientIntake {
+  id                    String            @id @default(cuid())
+  submittedBy           IntakeSubmitter
+  /// Coordinators only.
+  organisationName      String?
+  /// The person who filled it in.
+  firstName             String
+  lastName              String
+  /// Lower-case.
+  email                 String
+  /// E.164 (+614...).
+  mobile                String
+  /// Null when submittedBy is SELF.
+  participantFirstName  String?
+  participantLastName   String?
+  localityId            Int
+  /// Service category ids, as chosen.
+  services              String[]
+  /// Service subcategory ids, as chosen.
+  serviceSubcategories  String[]
+  fundingType           FundingType
+  startTiming           IntakeStartTiming
+  note                  String?
+  consentWordingVersion String
+  createdAt             DateTime          @default(now())
+
+  locality AuLocality @relation(fields: [localityId], references: [id])
+
+  @@index([createdAt])
+  @@map("client_intakes")
 }
 
 model ServiceRequest {
@@ -832,6 +881,8 @@ model AuLocality {
   workerLocations WorkerLocation[]
   /// worker-profile-api U2: the workers whose private home address names this suburb.
   workerHomes     WorkerProfile[]  @relation("WorkerHomeLocality")
+  /// client-intake U1: the intakes that name this suburb.
+  clientIntakes   ClientIntake[]
 
   @@unique([localityPid, postcode])
   @@index([searchName])

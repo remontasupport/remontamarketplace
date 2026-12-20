@@ -11,6 +11,8 @@
   "files": [
     "src/schema/workerRegistrationSchema.ts",
     "src/schema/workerRegistrationSchema.test.ts",
+    "src/schema/clientIntakeSchema.ts",
+    "src/schema/clientIntakeSchema.test.ts",
     "src/data/experienceAreas.ts",
     "src/data/experienceAreas.test.ts"
   ]

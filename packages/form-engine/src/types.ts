@@ -18,6 +18,18 @@ interface FieldBase {
   enabledWhen?: string;
   /** Not shown at all until this form-state key holds a value, e.g. the password until the email is verified. */
   visibleWhen?: string;
+  /**
+   * Shown only while `field` (a choice) holds one of `in` (client-intake U2): e.g. the participant's name unless the
+   * person fills the form in for themselves. A hidden field is neither validated nor sent.
+   */
+  showWhen?: { field: string; in: readonly string[] };
+}
+
+/** One option of a `choice` field: `value` is what the contract receives. */
+export interface ChoiceOption {
+  value: string;
+  label: string;
+  hint?: string;
 }
 
 export type FieldDef =
@@ -26,6 +38,10 @@ export type FieldDef =
   | (FieldBase & { kind: "phone" })
   | (FieldBase & { kind: "password"; strengthMeter?: boolean })
   | (FieldBase & { kind: "locality"; placeholder?: string })
+  /** One of a fixed list (client-intake U2); every option value must be one the contract accepts. */
+  | (FieldBase & { kind: "choice"; options: readonly ChoiceOption[] })
+  /** Free text over several lines (client-intake U2); `maxLength` shows a counter (the contract holds the rule). */
+  | (FieldBase & { kind: "longText"; maxLength: number; placeholder?: string })
   /** Services, and the sub-categories chosen for them (a second contract field). */
   | (FieldBase & {
       kind: "services";
@@ -124,4 +140,8 @@ export interface FormDefinition<C extends ContractDef = ContractDef> {
   intro?: { title: string; text: string; button: string; notice?: { title: string; text: string; proceed: string; cancel: string } };
   steps: StepDef[];
   successRedirect: string;
+  /** The last step's button (client-intake U2: "Submit"); the renderer's default is the sign-up's. */
+  submitLabel?: string;
+  /** One line above every step, e.g. that no account is needed. */
+  lead?: string;
 }

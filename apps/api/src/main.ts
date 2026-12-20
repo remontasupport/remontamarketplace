@@ -1,6 +1,8 @@
 // Boot order (S1-design 2.1): config check -> contract check -> listen.
 // Any failure exits non-zero with the reason; nothing is served half-configured.
 import { accountHandlers } from './modules/account/account.handlers'
+import { CLIENT_INTAKE_RECEIVED } from './modules/intake/domain/events'
+import { intakeHandlers } from './modules/intake/intake.handlers'
 import publicEndpoints from '@remonta/api-contract/public-endpoints.json'
 import { contracts, type PublicEndpoint } from '@remonta/api-contract'
 import { createApp } from './app'
@@ -33,6 +35,7 @@ import { jobApplyWebhookHandler } from './modules/worker/outbox/job-apply-webhoo
 import { applicationImageRetentionJob } from './modules/worker/application-image-retention.job'
 import { registrationHandlers } from './modules/registration/registration.handlers'
 import { WorkerPoolHasher } from './platform/security/password-hasher'
+import { intakeReceivedHandler } from './modules/notifications/intake-emails'
 import { notificationHandlers } from './modules/notifications/notification.handlers'
 import { onboardingReconcilerJob } from './modules/onboarding/reconciler'
 import { completionSyncJob } from './modules/worker/completion-sync.job'
@@ -67,6 +70,8 @@ async function main() {
     searchHandlers({ db, clock: systemClock }),
     // The signed-in user's own sign-in details (api-review U5d): email and password.
     accountHandlers({ db, clock: systemClock, hasher, breaches }),
+    // The client intake (client-intake U1): public, no account.
+    intakeHandlers({ db }),
     registrationHandlers({
       db,
       hasher,
@@ -82,6 +87,8 @@ async function main() {
   ]
   // Outbox event handlers by type. The CRM notification is deferred (user, 2026-10-01).
   const outboxHandlers: Map<string, OutboxHandler> = notificationHandlers({ db, mailer, appBaseUrl: config.APP_BASE_URL })
+  // client-intake U1: the client care team's email and the person's receipt.
+  outboxHandlers.set(CLIENT_INTAKE_RECEIVED, intakeReceivedHandler({ db, mailer, notifyTo: config.INTAKE_NOTIFY_TO, subjectPrefix: config.INTAKE_SUBJECT_PREFIX, appBaseUrl: config.APP_BASE_URL }))
 
   const shedder = new LoadShedder({ maxInFlight: config.MAX_IN_FLIGHT, maxEventLoopDelayMs: config.MAX_EVENT_LOOP_DELAY_MS })
   // The api token verifier (U1): the secret pair from Secret Manager; the logger exists

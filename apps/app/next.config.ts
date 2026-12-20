@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { profileRedirects } from "./src/config/profileRedirects";
+import { intakeFrameAncestors } from "./src/config/intakeFrame";
 
 const nextConfig: NextConfig = {
   // ---------------------------------------------------------------------------
@@ -94,7 +95,11 @@ const nextConfig: NextConfig = {
     return profileRedirects();
   },
   async headers() {
+    // client-intake U2: the intake may be framed by the marketing site's modal, and by nobody else.
+    const intakeFrame = { key: "Content-Security-Policy", value: intakeFrameAncestors(process.env.VERCEL_ENV) };
     return [
+      { source: "/get-started", headers: [intakeFrame] },
+      { source: "/get-started/:path*", headers: [intakeFrame] },
       {
         // Apply security headers to all dashboard routes
         source: '/dashboard/:path*',
