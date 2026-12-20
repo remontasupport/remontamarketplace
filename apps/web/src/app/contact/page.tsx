@@ -5,6 +5,7 @@ import Footer from "@/components/ui/layout/Footer"
 import Image from "next/image"
 import { Phone, MessageCircle } from "lucide-react"
 import '@/styles/contact.css'
+import { useOpenIntakeOnArrival } from "@/components/intake/IntakeModal"
 
 interface FormData {
   firstName: string
@@ -46,6 +47,7 @@ interface ModalFormErrors {
 }
 
 export default function ContactPage() {
+  useOpenIntakeOnArrival() // the Find support modal shows once this page has loaded (client-intake U3)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [formData, setFormData] = useState<FormData>({
     firstName: '',

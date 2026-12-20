@@ -4,15 +4,18 @@
 // loaded in the background when the page is idle, so opening only shows it. One frame per page: closing keeps what was
 // typed; after the request is sent, closing starts the next opening afresh. On phones the modal fills the screen.
 //
-// `openAt(path)`: from the navigation, Find support first goes to the Get in Touch page, and the modal opens once that
-// page shows. The frame lives in the root layout, so it is still loaded after the move.
+// `openAt(path)`: from the navigation, Find support first goes to its page, and the modal opens once that page shows
+// (it opened over whatever page you were on, e.g. Get in Touch, which read as odd). The frame lives in the root layout,
+// so it is still loaded after the move.
+//
+// `useOpenIntakeOnArrival()`: a page that shows the modal by itself once it has painted (the Get in Touch page).
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import { INTAKE_FRAME_URL, intakeMessage } from './intakeFrame'
 import '@/styles/intake-modal.css'
 
-type IntakeModal = { open: () => void; openAt: (path: string) => void; preload: () => void }
+type IntakeModal = { open: () => void; openAt: (path: string) => void; preload: () => void; openAfterPaint: () => () => void }
 const Ctx = createContext<IntakeModal | null>(null)
 
 /** The modal's controls, or null outside the provider (a link then simply navigates). */
@@ -21,6 +24,24 @@ export const useIntakeModal = () => useContext(Ctx)
 const INITIAL_HEIGHT = 640
 /** After arriving on the page, how long it shows on its own before the modal opens. */
 const ARRIVAL_DELAY_MS = 350
+
+/** Opens the modal once the page under it has painted and shown briefly. Returns the cleanup. */
+function afterPaint(fn: () => void) {
+  let timer = 0
+  const frame = requestAnimationFrame(() => {
+    timer = window.setTimeout(fn, ARRIVAL_DELAY_MS)
+  })
+  return () => {
+    cancelAnimationFrame(frame)
+    window.clearTimeout(timer)
+  }
+}
+
+/** Opens the intake modal once the calling page has shown (Get in Touch). Outside the provider it does nothing. */
+export function useOpenIntakeOnArrival() {
+  const modal = useIntakeModal()
+  useEffect(() => modal?.openAfterPaint(), [modal])
+}
 
 export function IntakeModalProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false) // the frame exists (preloaded or opened)
@@ -40,6 +61,7 @@ export function IntakeModalProvider({ children }: { children: ReactNode }) {
     setLoaded(true)
     setIsOpen(true)
   }, [])
+  const openAfterPaint = useCallback(() => afterPaint(open), [open])
   const openAt = useCallback(
     (path: string) => {
       if (pathname === path) return open()
@@ -54,14 +76,7 @@ export function IntakeModalProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!pendingPath.current || pendingPath.current !== pathname) return
     pendingPath.current = null
-    let timer = 0
-    const frame = requestAnimationFrame(() => {
-      timer = window.setTimeout(open, ARRIVAL_DELAY_MS)
-    })
-    return () => {
-      cancelAnimationFrame(frame)
-      window.clearTimeout(timer)
-    }
+    return afterPaint(open)
   }, [pathname, open])
 
   const close = useCallback(() => {
@@ -101,7 +116,7 @@ export function IntakeModalProvider({ children }: { children: ReactNode }) {
   }, [isOpen, close])
 
   return (
-    <Ctx.Provider value={{ open, openAt, preload }}>
+    <Ctx.Provider value={{ open, openAt, preload, openAfterPaint }}>
       {children}
       {loaded && (
         <div className={`intake-modal-root ${isOpen ? 'open' : ''}`} aria-hidden={!isOpen} inert={!isOpen}>
