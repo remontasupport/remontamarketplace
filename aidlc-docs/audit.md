@@ -6657,3 +6657,14 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 
 **AI action (2026-12-20):** decisions recorded in requirements.md; staging emails to clientcare@ carry `[STAGING]` in the
 subject. O5 and O6 put to the user with the plan.
+
+**User input (2026-12-20):** "I think it does not to be a page, maybe a modal instead?"
+
+**AI action (2026-12-20):** the form UI lives in apps/app (shadcn, ~2,000 lines) and apps/web cannot import it.
+Options: 1 a modal on the marketing site framing the app's form (recommended; app framing is denied only on
+`/dashboard`); 2 a second form in apps/web (forbidden: rules twice) or the form UI moved to a shared package (own cycle).
+
+**User input (2026-12-20):** "go with the modal, start step 1, but this is the process, when someone clicks Find Support, the modal loads instantly but have an X button to close it"
+
+**AI action (2026-12-20):** requirements and plan updated (the modal, background loading, X; U3 renamed `intake-modal`;
+which buttons open it settled at U3). U1 `intake-api` started on `feat/intake-api`.

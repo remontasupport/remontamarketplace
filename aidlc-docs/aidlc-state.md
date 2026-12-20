@@ -5,7 +5,7 @@
 - **Project Type**: Brownfield
 - **Current Cycle**: `client-intake` (opened 2026-12-20): a public intake form, no account needed (`aidlc-docs/inception/`).
 - **Parked**: `document-expiry` (`aidlc-docs/archive/document-expiry/PARKED.md`: resume steps). `feat/expiry-extract-api` `722f568` must NOT be merged before both `ANTHROPIC_API_KEY` secrets exist.
-- **Current Stage**: INCEPTION -- requirements and the execution plan written; waiting for approval and O1-O6.
+- **Current Stage**: CONSTRUCTION -- U1 `intake-api` (branch `feat/intake-api`). Plan approved 2026-12-20 (the modal variant).
 
 ## Previous cycles (archived, read-only)
 

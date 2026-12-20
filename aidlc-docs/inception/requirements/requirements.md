@@ -77,3 +77,10 @@ dropped mobile number (separate one-line fix).
   staging the subject starts `[STAGING]`.
 - **O4 later**: the thank-you button opens the normal sign-up; prefill is a follow-up.
 - O5 (`/get-started`) and O6 (24 months, a later unit): proposed defaults, awaiting approval with the plan.
+- **Modal (2026-12-20)**: the form opens in a modal on the marketing site, not as a page a visitor is sent to. The modal
+  shows the apps/app form (`/get-started`) in a frame allowed only to Remonta's own sites (`frame-ancestors`); the same
+  form stays reachable as a page by direct link. Clicking **Find Support** opens the modal **instantly**, with an **X** to
+  close it: the frame is loaded in the background once the page is idle, so it is ready on the click. The thank-you shows
+  inside the modal; "Create your account" opens the sign-up in the main window. Phones: full screen.
+  To settle in U3: which buttons open the modal (header "Find support" and the hero today go to `/find-support`).
+- O5 `/get-started` and O6 (24 months, later unit) accepted with the plan; **step 1 approved to start**.

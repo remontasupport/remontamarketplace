@@ -34,11 +34,17 @@ lands a row, an outbox `DONE`, the email at the staging address. Then promote th
    `/registration/clients` reads them once.
 5. Tests: the definition matches the contract; the two kinds' rules; "what the form accepts, the contract accepts".
 
+6. Embedding: `/get-started` answers `Content-Security-Policy: frame-ancestors` for Remonta's sites (and Vercel previews
+   on staging); the page tells its parent its height and "done" by `postMessage` (checked origin); "Create your account"
+   targets the top window.
+
 Preview: submit as each of the three submitters; the email arrives (staging address); thank-you; the button.
 
-## U3 `intake-links` (branch `feat/intake-links`) -- apps/web, after U2 is live
+## U3 `intake-modal` (branch `feat/intake-modal`) -- apps/web, after U2 is live
 
-The six call-to-action targets in R7 -> `https://app.remontaservices.com.au/get-started`. Preview: each button.
+A modal component (X to close, Escape, focus kept inside, full screen on phones) holding the frame, loaded in the
+background when the page is idle so it opens instantly; the Find Support buttons (list settled at U3) open it. Preview:
+each button, opening speed, close, a submission inside the modal.
 
 ## Reused, nothing copied
 
