@@ -30,3 +30,14 @@ then on production after the merge (rollback: Vercel promote of the previous `re
 - [ ] one submission through the modal with an internal email: thank-you inside the modal, both emails
 - [ ] phone: the modal fills the screen; the mobile menu's Find support opens it
 - [ ] Create your account opens the sign-up in the main window, prefilled
+
+## After merge (2026-12-20)
+- #202 (U3) and #203 (`abaf44c`, "Find support goes to its page first") on `main` `ce9f234`; Vercel production success.
+- Fix #203, from user feedback: from another page the header's Find support opened the modal over that page. Now the
+  header, mobile menu and newsroom sidebar go to `/find-support` and open the modal 350 ms after it paints; the hero
+  opens in place.
+- Live check from `/contact`: frame preloaded (`app.remontaservices.com.au/get-started?embed=1`, allowed by the
+  production frame-ancestors); click -> `/find-support` with the modal closed, then open 350 ms later, form shown.
+- Still to record: a submission through the live modal, the phone layout.
+- Also made for the user: a printable PDF of the form (logo header, same wording, signature/date), kept outside the
+  repository.
