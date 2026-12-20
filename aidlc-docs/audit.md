@@ -3498,3 +3498,29 @@ Q2 = a (no schema change in this cycle; normalisations as follow-ups).
 **User input (2026-10-09):** "If A, there is no table? I just want to convert the km to estimated travel time only"
 
 **AI action (2026-10-09):** route A built on `feat/admin-search-drive-minutes`: `apps/app/src/features/admin-search/travel.ts` (straight-line km × 1.3 road factor; banded speeds applied segment by segment: 28 km/h to 3 road km, 35 to 10, 45 to 30, 60 to 80, 80 beyond; +3 min; rounded to 5, minimum 5; monotonic by property test), the card reads "about N min drive from the suburb centre" with the straight-line km in the tooltip; the sort unchanged; `docs/admin/README.md` row.
+
+## 2026-12-20 — Change outside a cycle: the terms page as cards; client terms from the Service Agreement
+
+**User input (2026-12-20):** "Hey claude, I want to add a terms and conditions on the website same as the providers terms and conditions, but before that let us redesign the terms page first, I will send you the design I want to the next prompt"
+
+**AI action (2026-12-20):** read `apps/web/src/app/terms/page.tsx` (one page for everyone, written to match the Provider Agreement v3, clause 15) and `LegalPage`; no code.
+
+**User input (2026-12-20):** "& 'c:\Users\floil\Downloads\Screenshot 2026-12-20 133737.png', basically A card for the provider's terms and client's terms"
+
+**AI action (2026-12-20):** asked three questions; answers: split the current text by role; the user sends the wording; cards as in the screenshot (Platform, Support Worker, Client Member, Coordinator; Site terms under "Other terms"). Built on `feat/terms-hub`: `apps/web/src/app/terms/documents.tsx` declares every document once; `/terms` renders a card per entry, `/terms/[slug]` renders one (static, unknown slugs 404); `LegalLayout`, `legalMetadata` and a back link added to `LegalPage`; the 17 sections of the old page split without loss.
+
+**User input (2026-12-20):** "actually remove the coordinator terms, and apply this file to the client terms & 'c:\Users\floil\Downloads\Remonta Services - Service Agreement v3.1.pdf'"
+
+**AI action (2026-12-20):** Coordinator Terms removed; Client Member Terms is the Service Agreement v3.1 in 20 sections, without its fill-in fields, tick boxes and signatures (the photo-consent tick boxes became one sentence; the Scope of Services lead-in ends with a full stop). A section may now hold a `body` of paragraphs, lists and sub-headings.
+
+**User input (2026-12-20):** "do not expose these [the agreement's provider registration number, ABN, address and phone]"
+
+**AI action (2026-12-20):** that block removed from Client Member Terms. Noted: Platform Terms still names the address in its first section (live before this change); left as is.
+
+**User input (2026-12-20):** "delete the Other terms"
+
+**AI action (2026-12-20):** Site terms and the grouping removed; Platform Terms again says it applies to "everyone who visits the Remonta website or uses the Remonta platform".
+
+**User input (2026-12-20):** "all good, push it now to live"
+
+**AI action (2026-12-20):** web quality gate and `turbo run build --filter=@remonta/web` pass; committed and pushed `feat/terms-hub`; the compare link handed to the user to open, verify on the preview and merge.
