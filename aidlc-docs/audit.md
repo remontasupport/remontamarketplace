@@ -6630,3 +6630,21 @@ path closed). `fix/h2-setup-password-takeover-v2` and `fix/h1-bank-details-v2` d
 **User input (2026-12-20):** "all good, push it now to live"
 
 **AI action (2026-12-20):** web quality gate and `turbo run build --filter=@remonta/web` pass; committed and pushed `feat/terms-hub`; the compare link handed to the user to open, verify on the preview and merge.
+
+## 2026-12-20: cycle client-intake opened
+
+**User input (2026-12-20):** "merged. Now I want to have a basic intake form on the website, this feature doesnt need them to sign up on the platform, it is just a form to collect the basic information and they will have an option to go further by sugning up, before we build how do you suggest this? where does the button of the form be places?"
+
+**AI action (2026-12-20):** #199 confirmed on `main` (`3822df1`) and live (`/terms` cards, three documents, `/terms/coordinator` 404). Inventory of apps/web forms and calls to action: two contact-page forms (Resend email, in-memory limit, no CAPTCHA; `send-contact` drops `mobileNo`), Zoho iframes (`/registration/user` "Referral & Service Request Form", also `apps/app` `/registration/client`), every client call to action -> app `/registration/clients` (hand-built, not the engine); no intake/enquiry concept in code. Suggested: a public form-engine page in apps/app, a public apps/api contract entry + table + outbox email, answers carried into the client sign-up; buttons on `/find-support`, the home search results, the worker profile pop-up and area pages; header Sign Up unchanged.
+
+**User input (2026-12-20):** "is there a zoho referal form? can send the link here first?"
+
+**AI action (2026-12-20):** the Zoho form link and the two pages that embed it given (all respond 200; no link on the site reaches them).
+
+**User input (2026-12-20):** "build the new form, replace the Zoho referral form, but don't delete it"
+
+**AI action (2026-12-20):** four questions asked. Answers: submissions by **email only first** (no admin list, no Zoho CRM yet); inbox **clientcare@remontaservices.com.au**; **coordinators yes**, as an option; the Zoho pages **kept unchanged** (only the new buttons point to the new form). Record branch `aidlc/client-intake` from `aidlc/share-profile-resume` `6862638`, `origin/main` `3822df1` merged in (`40e88a3`; audit conflict resolved by keeping both sides).
+
+**User input (2026-12-20):** "okay go ahead"
+
+**AI action (2026-12-20):** targeted inventory of the contract, api, database, form-engine and client sign-up patterns, then requirements.
