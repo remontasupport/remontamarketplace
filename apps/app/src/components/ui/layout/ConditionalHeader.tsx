@@ -16,6 +16,11 @@ export default function ConditionalHeader() {
     return null
   }
 
+  // The client intake has its own (SimpleHeader), and none inside the marketing site's modal (client-intake U3)
+  if (pathname?.startsWith('/get-started')) {
+    return null
+  }
+
   // Don't render header for admin pages
   if (pathname?.startsWith('/admin')) {
     return null

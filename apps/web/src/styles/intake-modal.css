@@ -1,0 +1,102 @@
+/* client-intake U3: the intake modal. Hidden (but loaded) until opened; full screen on phones. */
+.intake-modal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms ease, visibility 0s linear 150ms;
+}
+.intake-modal-root.open {
+  visibility: visible;
+  pointer-events: auto;
+  opacity: 1;
+  transition: opacity 150ms ease;
+}
+.intake-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(12, 22, 40, 0.6);
+}
+.intake-modal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 44rem;
+  max-height: calc(100vh - 3rem);
+  max-height: calc(100dvh - 3rem);
+  background: #f9fafb;
+  border-radius: 1rem;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.intake-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.875rem 1rem 0.875rem 1.5rem;
+  background: #0c1628;
+  color: #fff;
+}
+.intake-modal-title {
+  font-family: var(--font-poppins, sans-serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin: 0;
+}
+.intake-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.intake-modal-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.intake-modal-close:focus-visible {
+  outline: 2px solid #a3dede;
+  outline-offset: 2px;
+}
+.intake-modal-close svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.intake-modal-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.intake-modal-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+@media (max-width: 640px) {
+  .intake-modal-root {
+    padding: 0;
+  }
+  .intake-modal {
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intake-modal-root,
+  .intake-modal-root.open {
+    transition: none;
+  }
+}

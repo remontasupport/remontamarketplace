@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useScrollAnimation } from '@/hooks/useScrollAnimation'
+import { FindSupportLink } from '@/components/intake/FindSupportLink'
 import '@/styles/hero.css'
 
 export default function Hero() {
@@ -55,12 +56,7 @@ export default function Hero() {
 
           {/* Buttons */}
           <div className="hero-buttons scroll-animate fade-up" data-delay="2">
-            <Link
-              href="/find-support"
-              className="hero-button hero-button-primary"
-            >
-              Find support
-            </Link>
+            <FindSupportLink className="hero-button hero-button-primary">Find support</FindSupportLink>
             <Link
               href="/provide-support"
               className="hero-button hero-button-secondary"

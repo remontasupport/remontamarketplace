@@ -6,6 +6,9 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ChevronDownIcon, Bars3Icon, XMarkIcon } from '@heroicons/react/24/outline'
 import '@/styles/header.css'
+import { FindSupportLink } from '@/components/intake/FindSupportLink'
+import { FIND_SUPPORT_PATH } from '@/components/intake/intakeFrame'
+import { useIntakeModal } from '@/components/intake/IntakeModal'
 
 interface NavigationItem {
   name: string
@@ -75,6 +78,7 @@ export default function Header() {
   const [isNavigating, setIsNavigating] = useState(false)
   const [signUpModalOpen, setSignUpModalOpen] = useState(false)
   const headerRef = useRef<HTMLElement>(null)
+  const intakeModal = useIntakeModal()
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -119,6 +123,12 @@ export default function Header() {
 
   // Reusable function to handle mobile menu navigation
   const handleMobileNavigation = (href: string) => {
+    // "Find support" opens the intake modal (client-intake U3) instead of leaving the page.
+    if (href === FIND_SUPPORT_PATH && intakeModal) {
+      setMobileMenuOpen(false)
+      intakeModal.open()
+      return
+    }
     setIsNavigating(true)
     window.location.href = href
   }
@@ -178,6 +188,10 @@ export default function Header() {
                   {item.name}
                   <ChevronDownIcon className="dropdown-icon" aria-hidden="true" />
                 </button>
+              ) : item.href === FIND_SUPPORT_PATH ? (
+                <FindSupportLink className={`nav-link ${isScrolled ? 'scrolled' : ''}`} onOpen={() => setOpenDropdown(null)}>
+                  {item.name}
+                </FindSupportLink>
               ) : (
                 <Link
                   href={item.href}

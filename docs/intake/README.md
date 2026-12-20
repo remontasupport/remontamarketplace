@@ -27,11 +27,18 @@ this file is fixed in the same PR as any change.
 - **Who it is for** decides what is asked: the organisation only for a support coordinator, the participant's name only
   when the person fills it in for someone else (`showWhen`). A hidden field is neither checked nor sent.
 - **`?embed=1`**: the marketing site's modal (U3) frames the page. No header, and the thank-you page stays embedded.
-  The page posts `{type:'remonta-intake:height', height}` whenever its height changes and, on the thank-you page,
-  `{type:'remonta-intake:done'}`. The messages carry no personal data; the modal must check that `event.origin` is the
+  The page posts `{type:'remonta-intake:height', height}` whenever its height changes, `{type:'remonta-intake:close'}`
+  when Escape is pressed inside it, and, on the thank-you page, `{type:'remonta-intake:done'}`. In a frame it measures
+  the body and turns off `min-h-screen`, so the modal can shrink as well as grow. The messages carry no personal data; the modal must check that `event.origin` is the
   app's origin. "Create your account" opens in the top window.
 - **Who may frame it**: `Content-Security-Policy: frame-ancestors` on `/get-started*` (`apps/app/src/config/intakeFrame.ts`):
   in production the app and the marketing site only; on previews and locally also `https://*.vercel.app` and localhost.
+- **The modal** (apps/web `src/components/intake/`, client-intake U3): every "Find support" link (header, mobile menu,
+  hero, newsroom sidebar) opens it; a new-tab click or no JavaScript still reaches `/find-support`. The form is loaded
+  in the background when the page is idle, so it opens at once. X, Escape (in the page or the form) and the backdrop
+  close it; focus stays inside while open and returns to the link after. Closing keeps what was typed; after a sent
+  request the next opening starts afresh. Full screen under 640px. `NEXT_PUBLIC_INTAKE_APP_URL` (default
+  `https://app.remontaservices.com.au`) names the app; messages from any other origin are ignored.
 - **Thank-you**: `/get-started/thank-you` repeats the api's accepted message and offers the client sign-up.
 - **Sign-up prefill** (`apps/app/src/features/intake/handoff.ts`): once the api accepts the intake, who is filling it in,
   names, email, mobile, organisation (coordinator) and funding are kept in that browser tab's `sessionStorage` for an
