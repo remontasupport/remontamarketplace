@@ -21,8 +21,8 @@ import { useFormWizard } from "./useFormWizard";
 type Values = Record<string, unknown>;
 const errorOf = (errors: FieldErrors<Values>, key: string) => errors[key]?.message as string | undefined;
 
-export function FormWizard({ definition, backend }: { definition: FormDefinition; backend: Backend }) {
-  const w = useFormWizard(definition, backend);
+export function FormWizard({ definition, backend, onAccepted }: { definition: FormDefinition; backend: Backend; onAccepted?: (values: Record<string, unknown>) => void }) {
+  const w = useFormWizard(definition, backend, onAccepted);
   if (w.showIntro && definition.intro) return <WizardIntro {...definition.intro} onStart={w.start} />;
   const step = definition.steps[w.step]!;
   return (

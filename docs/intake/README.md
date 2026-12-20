@@ -33,6 +33,12 @@ this file is fixed in the same PR as any change.
 - **Who may frame it**: `Content-Security-Policy: frame-ancestors` on `/get-started*` (`apps/app/src/config/intakeFrame.ts`):
   in production the app and the marketing site only; on previews and locally also `https://*.vercel.app` and localhost.
 - **Thank-you**: `/get-started/thank-you` repeats the api's accepted message and offers the client sign-up.
+- **Sign-up prefill** (`apps/app/src/features/intake/handoff.ts`): once the api accepts the intake, who is filling it in,
+  names, email, mobile, organisation (coordinator) and funding are kept in that browser tab's `sessionStorage` for an
+  hour, never in a link or on the server. `/registration/clients` reads them, skips its welcome and opens at step 3
+  (relationship and funding for someone acting for another person; the account step otherwise), and clears them once
+  the account is made. The receipt email's link opens a new tab, so it starts empty. On Vercel previews inside the
+  modal the two sites differ (`vercel.app` is a public suffix), so the prefill may not carry over there.
 
 ## Endpoint
 
