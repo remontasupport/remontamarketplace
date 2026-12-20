@@ -6668,3 +6668,6 @@ Options: 1 a modal on the marketing site framing the app's form (recommended; ap
 
 **AI action (2026-12-20):** requirements and plan updated (the modal, background loading, X; U3 renamed `intake-modal`;
 which buttons open it settled at U3). U1 `intake-api` started on `feat/intake-api`.
+
+**AI action (2026-12-20):** U1 `intake-api` built on `feat/intake-api` and pushed (`eb2559a`; notes in
+`construction/intake-api/notes.md`). All local gates pass; the database suites run in CI. Compare link handed over.

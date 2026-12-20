@@ -30,8 +30,7 @@ lands a row, an outbox `DONE`, the email at the staging address. Then promote th
    `LongTextField` (textarea + counter); `FormWizard` `FieldSlot`: two cases.
 3. `features/forms/definitions/clientIntake.ts` + `ClientIntakeWizard.tsx`; `app/get-started/page.tsx` (same backend
    resolution and "unavailable" screen as the worker sign-up), `layout.tsx` (the simple header), `thank-you/page.tsx`.
-4. O4 if yes: on success the engine keeps the named answers in `sessionStorage` for one hand-off, and
-   `/registration/clients` reads them once.
+4. (O4 decided "later": no prefill in this cycle.)
 5. Tests: the definition matches the contract; the two kinds' rules; "what the form accepts, the contract accepts".
 
 6. Embedding: `/get-started` answers `Content-Security-Policy: frame-ancestors` for Remonta's sites (and Vercel previews
