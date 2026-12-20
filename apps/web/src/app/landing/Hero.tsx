@@ -56,7 +56,7 @@ export default function Hero() {
 
           {/* Buttons */}
           <div className="hero-buttons scroll-animate fade-up" data-delay="2">
-            <FindSupportLink className="hero-button hero-button-primary">Find support</FindSupportLink>
+            <FindSupportLink inPlace className="hero-button hero-button-primary">Find support</FindSupportLink>
             <Link
               href="/provide-support"
               className="hero-button hero-button-secondary"

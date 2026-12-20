@@ -1,7 +1,8 @@
 'use client'
 
-// A "Find support" link: a plain click opens the intake modal; a new-tab click, or no JavaScript, still reaches
-// /find-support. Mounting one preloads the form when the page is idle, so the modal opens at once.
+// A "Find support" link: a plain click goes to /find-support and opens the intake modal once that page shows, or,
+// with `inPlace` (the home page's hero), opens it over the current page. A new-tab click, or no JavaScript, simply
+// reaches /find-support. Mounting one preloads the form when the page is idle, so the modal opens at once.
 import { useEffect, type MouseEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { FIND_SUPPORT_PATH } from './intakeFrame'
@@ -28,7 +29,7 @@ export function usePreloadIntake() {
 export const isPlainClick = (e: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'defaultPrevented'>) =>
   !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
 
-export function FindSupportLink({ className, children, onOpen }: { className?: string; children: ReactNode; onOpen?: () => void }) {
+export function FindSupportLink({ className, children, onOpen, inPlace = false }: { className?: string; children: ReactNode; onOpen?: () => void; inPlace?: boolean }) {
   const modal = usePreloadIntake()
   return (
     <Link
@@ -38,7 +39,8 @@ export function FindSupportLink({ className, children, onOpen }: { className?: s
         if (!modal || !isPlainClick(e)) return
         e.preventDefault()
         onOpen?.()
-        modal.open()
+        if (inPlace) modal.open()
+        else modal.openAt(FIND_SUPPORT_PATH)
       }}
     >
       {children}
