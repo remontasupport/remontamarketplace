@@ -123,10 +123,10 @@ export default function Header() {
 
   // Reusable function to handle mobile menu navigation
   const handleMobileNavigation = (href: string) => {
-    // "Find support" opens the intake modal (client-intake U3) instead of leaving the page.
+    // "Find support": its page, then the intake modal over it (client-intake U3).
     if (href === FIND_SUPPORT_PATH && intakeModal) {
       setMobileMenuOpen(false)
-      intakeModal.open()
+      intakeModal.openAt(FIND_SUPPORT_PATH)
       return
     }
     setIsNavigating(true)
