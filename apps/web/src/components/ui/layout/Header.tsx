@@ -6,9 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ChevronDownIcon, Bars3Icon, XMarkIcon } from '@heroicons/react/24/outline'
 import '@/styles/header.css'
-import { FindSupportLink } from '@/components/intake/FindSupportLink'
-import { FIND_SUPPORT_PATH } from '@/components/intake/intakeFrame'
-import { useIntakeModal } from '@/components/intake/IntakeModal'
+import { usePreloadIntake } from '@/components/intake/IntakeModal'
 
 interface NavigationItem {
   name: string
@@ -78,7 +76,14 @@ export default function Header() {
   const [isNavigating, setIsNavigating] = useState(false)
   const [signUpModalOpen, setSignUpModalOpen] = useState(false)
   const headerRef = useRef<HTMLElement>(null)
-  const intakeModal = useIntakeModal()
+  const intakeModal = usePreloadIntake()
+  // The "I want to find support" card's request without an account: the intake modal (client-intake U3).
+  const requestService = intakeModal
+    ? () => {
+        setSignUpModalOpen(false)
+        intakeModal.open()
+      }
+    : undefined
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -123,12 +128,6 @@ export default function Header() {
 
   // Reusable function to handle mobile menu navigation
   const handleMobileNavigation = (href: string) => {
-    // "Find support": its page, then the intake modal over it (client-intake U3).
-    if (href === FIND_SUPPORT_PATH && intakeModal) {
-      setMobileMenuOpen(false)
-      intakeModal.openAt(FIND_SUPPORT_PATH)
-      return
-    }
     setIsNavigating(true)
     window.location.href = href
   }
@@ -188,10 +187,6 @@ export default function Header() {
                   {item.name}
                   <ChevronDownIcon className="dropdown-icon" aria-hidden="true" />
                 </button>
-              ) : item.href === FIND_SUPPORT_PATH ? (
-                <FindSupportLink className={`nav-link ${isScrolled ? 'scrolled' : ''}`} onOpen={() => setOpenDropdown(null)}>
-                  {item.name}
-                </FindSupportLink>
               ) : (
                 <Link
                   href={item.href}
@@ -277,16 +272,7 @@ export default function Header() {
                   <h2 className="signup-dropdown-title">Sign up to Remonta</h2>
 
                   <div className="signup-dropdown-options">
-                    <Link
-                      href="https://app.remontaservices.com.au/registration/clients"
-                      className="signup-dropdown-option"
-                      onClick={() => setSignUpModalOpen(false)}
-                    >
-                      <h3 className="signup-option-title">I want to find support:</h3>
-                      <p className="signup-option-description">
-                        For myself, a client or on behalf of a friend or family member.
-                      </p>
-                    </Link>
+                    <FindSupportOption className="signup-dropdown-option" titleAs="h3" onNavigate={() => setSignUpModalOpen(false)} onRequestService={requestService} />
 
                     <Link
                       href="https://app.remontaservices.com.au/registration/worker"
@@ -418,16 +404,7 @@ export default function Header() {
             <h2 className="signup-modal-title">Sign up to Remonta</h2>
 
             <div className="signup-modal-options">
-              <Link
-                href="https://app.remontaservices.com.au/registration/clients"
-                className="signup-modal-option"
-                onClick={() => setSignUpModalOpen(false)}
-              >
-                <p className="signup-option-title">I want to find support:</p>
-                <p className="signup-option-description">
-                  For myself, a client or on behalf of a friend or family member.
-                </p>
-              </Link>
+              <FindSupportOption className="signup-modal-option" titleAs="p" onNavigate={() => setSignUpModalOpen(false)} onRequestService={requestService} />
 
               <Link
                 href="/registration/worker"
@@ -444,5 +421,32 @@ export default function Header() {
         </div>
       )}
     </header>
+  )
+}
+
+/** The Sign up menu's "I want to find support" card: the client sign-up, and, below it, a request without an account. */
+function FindSupportOption({
+  className,
+  titleAs: Title,
+  onNavigate,
+  onRequestService,
+}: {
+  className: string
+  titleAs: 'h3' | 'p'
+  onNavigate: () => void
+  onRequestService?: () => void
+}) {
+  return (
+    <div className={className}>
+      <Link href="https://app.remontaservices.com.au/registration/clients" className="signup-option-link" onClick={onNavigate}>
+        <Title className="signup-option-title">I want to find support:</Title>
+        <p className="signup-option-description">For myself, a client or on behalf of a friend or family member.</p>
+      </Link>
+      {onRequestService && (
+        <button type="button" className="signup-option-help" onClick={onRequestService}>
+          Just need help now? <span>Request a service without an account</span>
+        </button>
+      )}
+    </div>
   )
 }

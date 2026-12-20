@@ -7,9 +7,6 @@ export const INTAKE_APP_ORIGIN = new URL(process.env.NEXT_PUBLIC_INTAKE_APP_URL 
 
 export const INTAKE_FRAME_URL = `${INTAKE_APP_ORIGIN}/get-started?embed=1`
 
-/** Where a "Find support" link goes without JavaScript, or opened in a new tab. */
-export const FIND_SUPPORT_PATH = '/find-support'
-
 export type IntakeFrameMessage = { type: 'remonta-intake:height'; height: number } | { type: 'remonta-intake:done' } | { type: 'remonta-intake:close' }
 
 /** A message from the intake frame, or null for anything else (another origin, another shape). */
