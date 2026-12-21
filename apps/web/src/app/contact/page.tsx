@@ -630,13 +630,13 @@ export default function ContactPage() {
                 For help with existing services, support worker requests, or technical assistance.
               </p>
               <a
-                href="mailto:support@remontaservices.com.au"
+                href="mailto:it@remontaservices.com.au"
                 className="contact-email-link"
               >
                 <svg className="contact-email-icon" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
                 </svg>
-                <span className="contact-email-text">support@remontaservices.com.au</span>
+                <span className="contact-email-text">it@remontaservices.com.au</span>
                 <svg className="contact-arrow-icon" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
                 </svg>
@@ -722,13 +722,13 @@ export default function ContactPage() {
                 For career opportunities, job applications, and employment enquiries.
               </p>
               <a
-                href="mailto:recruitment@remontaservices.com.au"
+                href="mailto:providercare@remontaservices.com.au"
                 className="contact-email-link"
               >
                 <svg className="contact-email-icon" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
                 </svg>
-                <span className="contact-email-text">recruitment@remontaservices.com.au</span>
+                <span className="contact-email-text">providercare@remontaservices.com.au</span>
                 <svg className="contact-arrow-icon" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
                 </svg>
