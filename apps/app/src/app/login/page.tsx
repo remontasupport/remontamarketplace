@@ -348,6 +348,18 @@ function LoginForm() {
                 </Button> */}
               </div>
             </div>
+
+            {/* Privacy Policy (marketing site) */}
+            <p className="pt-2 text-center text-xs text-gray-500 font-poppins">
+              <a
+                href="https://www.remontaservices.com.au/policy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline hover:text-gray-700"
+              >
+                Privacy Policy
+              </a>
+            </p>
           </form>
         </CardContent>
       </Card>
