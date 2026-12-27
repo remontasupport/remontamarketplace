@@ -91,5 +91,5 @@ const policyItems: LegalItem[] = [
 ]
 
 export default function PolicyPage() {
-  return <LegalPage title="Privacy Policy" effectiveDate="June 1, 2025" items={policyItems} />
+  return <LegalPage title="Privacy Policy" effectiveDate="December 10, 2026" items={policyItems} />
 }
